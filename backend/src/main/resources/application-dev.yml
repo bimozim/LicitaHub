@@ -1,0 +1,10 @@
+spring:
+  config:
+    activate:
+      on-profile: "!prod"
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/${POSTGRES_DB:licitahub}?currentSchema=licitahub
+    username: ${POSTGRES_USER:licitahub}
+    password: ${POSTGRES_PASSWORD}
+server:
+  address: 127.0.0.1

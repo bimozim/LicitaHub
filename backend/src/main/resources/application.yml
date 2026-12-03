@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: licitahub
+  datasource:
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.default_schema: licitahub
+  flyway:
+    default-schema: licitahub
+    schemas: licitahub
+    encoding: UTF-8
+    clean-disabled: true
+  jackson:
+    time-zone: UTC
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+management:
+  server:
+    port: 8081
+    address: 127.0.0.1
+  endpoints:
+    access:
+      default: none
+    web:
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+      probes:
+        enabled: false

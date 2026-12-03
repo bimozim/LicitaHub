@@ -1,0 +1,19 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Comunicação com a API</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p role="status">
+      @switch (state()) {
+        @case ('loading') { Verificando a conexão… }
+        @case ('success') { A API respondeu com sucesso. }
+        @case ('error') { Não foi possível verificar a conexão com a API. }
+      }
+    </p>
+  </mat-card-content>
+  <mat-card-actions>
+    <button mat-button type="button" [disabled]="state() === 'loading'" (click)="checkStatus()">
+      Verificar novamente
+    </button>
+  </mat-card-actions>
+</mat-card>

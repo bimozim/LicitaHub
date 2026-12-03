@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.idea/
+*.iml
+/backend/target/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.angular/
+/frontend/coverage/
+*.log
+.vscode/
+.cache/
+.tmp/
+*.tmp

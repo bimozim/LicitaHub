@@ -1,0 +1,45 @@
+{
+  "name": "licitahub-frontend",
+  "version": "0.1.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "test:toolchain": "node --test tools/npm-toolchain.test.cjs"
+  },
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "dependencies": {
+    "@angular/common": "21.2.27",
+    "@angular/compiler": "21.2.27",
+    "@angular/core": "21.2.27",
+    "@angular/forms": "21.2.27",
+    "@angular/platform-browser": "21.2.27",
+    "@angular/router": "21.2.27",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1",
+    "@angular/material": "21.2.14",
+    "@angular/cdk": "21.2.14"
+  },
+  "devDependencies": {
+    "@angular/build": "21.2.31",
+    "@angular/cli": "21.2.31",
+    "@angular/compiler-cli": "21.2.27",
+    "jsdom": "28.1.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": "^22.12.0"
+  },
+  "overrides": {
+    "vitest": {
+      "vite": "7.3.8"
+    },
+    "glob": "14.0.6",
+    "minimatch": "11.0.8"
+  }
+}
