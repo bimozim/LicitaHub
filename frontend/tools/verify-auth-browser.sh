@@ -39,11 +39,11 @@ smtp_port="$(docker port "$mail_id" 1025/tcp | cut -d: -f2)"
 mail_url="http://$(docker port "$mail_id" 8025/tcp)"
 rabbit_port="$(docker port "$rabbit_id" 5672/tcp | cut -d: -f2)"
 
-for attempt in {1..20}; do
+for _ in {1..20}; do
   if docker exec "$db_id" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
   sleep 1
 done
-for attempt in {1..30}; do
+for _ in {1..30}; do
   if docker exec "$rabbit_id" rabbitmq-diagnostics -q ping >/dev/null; then break; fi
   sleep 1
 done

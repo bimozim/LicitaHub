@@ -60,6 +60,8 @@ chmod 0700 "$fakebin/docker"
 export PATH="$fakebin:$PATH"
 
 prepare="$repo_root/deploy/scripts/prepare-data-volume.sh"
+# The path is derived from repo_root so the test also runs from a copied checkout.
+# shellcheck disable=SC1090
 source "$prepare"
 valid_device='{"blockdevices":[{"name":"/dev/mockdisk","type":"disk","fstype":null,"mountpoints":[null],"maj:min":"8:0"}]}'
 [[ "$(check_device_tree "$valid_device" '8:1' '8:1' /dev/mockdisk)" == 8:0 ]] || fail "blank independent disk fixture was rejected"

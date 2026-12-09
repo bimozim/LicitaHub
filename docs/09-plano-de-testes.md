@@ -1,5 +1,9 @@
 # Plano de testes
 
+## Estado de referência
+
+O clone limpo do baseline executou 137 testes Java e `PackagedJarIT`; o teste de migração confirmou V1–V17. Na revisão R-10/R-11/R-12, passaram 74 testes Angular, o teste da toolchain npm, o build de produção, os 31 cenários operacionais simulados, `bash -n` e ShellCheck 0.12.0 nos 11 scripts shell versionados. O bundle inicial foi 343,09 kB e o build reportou 7 avisos CSS por componente. Esses resultados têm datas/ambientes diferentes; confira o diário técnico antes de tratá-los como uma única execução.
+
 | Camada | Comando | Asserções |
 |---|---|---|
 | Spring MVC | `cd backend && ./mvnw -Dtest=ApiWebTest,ProductionWebTest,MixedProfilesWebTest,ApiUnexpectedErrorTest test` | Contrato 200, erros 404, 405 e 500 sanitizado, cabeçalho `Allow`, diagnóstico ausente em `prod` isolado e combinado com `dev` ou `test` |

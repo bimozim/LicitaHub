@@ -1,22 +1,24 @@
 # Arquitetura
 
-O repositório reúne cliente, servidor, infraestrutura e documentação. O back-end é um único processo Spring Boot 4.2 e terá módulos organizados por domínio, com suas regras encapsuladas e colaboração por interfaces explícitas onde houver necessidade. A estrutura atual tem o ponto de entrada, o diagnóstico técnico e o tratamento HTTP compartilhado.
+O repositório reúne o cliente Angular, a API, infraestrutura e documentação. O backend é um único processo Spring Boot 4.2 organizado em módulos de identidade, negócios/workspaces, PNCP, monitoramento, simulação, oportunidades, documentos, propostas, contratos, agenda, analytics/relatórios e notificações. As regras ficam no módulo responsável; não há microsserviços.
 
 ```mermaid
 flowchart LR
     A[Navegador Angular] --> B[Servidor Angular e proxy local]
     B --> C[Spring MVC em perfil dev]
-    C --> D[DTO de diagnóstico]
+    C --> D[DTOs e módulos de domínio]
     C --> E[Advice de erros]
-    J[Inicialização do Spring Boot] --> F[Flyway e Hibernate]
+    S[Inicialização do Spring Boot] --> F[Flyway e Hibernate]
     F --> G[PostgreSQL 17]
-    H[Operação local] --> I[Actuator em loopback]
-    I --> G
+    C --> H[RabbitMQ e Transactional Outbox]
+    H --> I[Consumidor de notificações]
+    L[Operação local] --> K[Actuator restrito]
+    K --> G
 ```
 
 O proxy encaminha `/api` no desenvolvimento. A configuração produtiva do cliente exclui a rota de diagnóstico e o controlador Spring é registrado em `dev` ou `test` somente quando `prod` está ausente. Com `prod` ativo, os documentos de configuração local e de testes também ficam inativos. O Actuator usa um conector separado e restrito ao loopback, com `health` sem detalhes e sondas de liveness e readiness desativadas nesta fase. A API usa DTO imutável e respostas de erro no formato Problem Details. A exceção inesperada fica nos logs do servidor.
 
-O Flyway cria o esquema configurado e aplica migrações antes do Hibernate. JPA usa a validação de esquema, desabilita Open Session in View e SQL no log. Configure URLs JDBC de produção com `currentSchema=licitahub` para que consultas futuras sem qualificação usem o esquema esperado. Os detalhes de provisionamento, privilégios e monitoramento de uma implantação produtiva fazem parte do roadmap.
+O Flyway aplica migrações incrementais antes do Hibernate, que valida o esquema; Open Session in View e log SQL ficam desativados. O projeto tem migrações até V17. A configuração Compose/Terraform de produção é preparação e não foi provisionada; domínio, HTTPS real, backups externos, runtime ARM64 e operação pública ainda exigem homologação.
 
 [ADR de modularidade](adr/0001-monolito-modular.md) · [ADR do monorepo](adr/0002-monorepo.md) · [ADR do banco](adr/0003-postgresql-flyway.md)
 
@@ -24,7 +26,7 @@ O Flyway cria o esquema configurado e aplica migrações antes do Hibernate. JPA
 
 ## Identidade
 
-A Fase 02 adiciona o domínio `identity` dentro do mesmo processo Spring. O navegador utiliza o mesmo proxy de desenvolvimento, e a origem pública em produção deve servir tanto a SPA quanto `/api`. Persistência de identidade usa JDBC explícito nas transações que bloqueiam usuários e sessões. Essa escolha convive com a configuração JPA da fundação e conserva o Flyway como responsável pelo esquema.
+O domínio `identity` funciona no mesmo processo Spring. No desenvolvimento, o navegador utiliza o proxy local; a configuração preparada para produção serve a SPA e `/api` pela mesma origem. A persistência de identidade usa JDBC explícito nas transações que bloqueiam usuários e sessões, em paralelo à configuração JPA, com o Flyway como responsável pelo esquema.
 
 A identidade individual é a fronteira de autenticação. Empresas e vínculos são implementados no módulo `business`, com autorização revalidada a cada requisição; papéis não são confiados a claims do JWT. [Arquitetura e contratos de identidade](12-autenticacao-e-seguranca.md)
 

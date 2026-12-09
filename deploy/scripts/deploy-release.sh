@@ -49,9 +49,9 @@ service_id() {
   printf '%s' "$id"
 }
 service_health() {
-  local service=$1 id status attempt
+  local service=$1 id status
   id=$(service_id "$service") || return 1
-  for attempt in {1..90}; do
+  for _ in {1..90}; do
     status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$id") || return 1
     [[ "$status" == healthy ]] && return 0
     [[ "$status" != unhealthy && "$status" != missing ]] || return 1
@@ -94,8 +94,9 @@ docker_config_dir=''
 
 backend_digest=${1:?Expected backend image digest sha256:...}
 frontend_digest=${2:?Expected frontend image digest sha256:...}
-valid_digest "$backend_digest" && valid_digest "$frontend_digest" || \
+if ! valid_digest "$backend_digest" || ! valid_digest "$frontend_digest"; then
   fail "Release images must be selected by immutable sha256 digest"
+fi
 
 LICITAHUB_ENV_FILE=${LICITAHUB_ENV_FILE:-/etc/licitahub/production.env}
 LICITAHUB_COMPOSE_FILE=${LICITAHUB_COMPOSE_FILE:-/opt/licitahub/compose.production.yml}
@@ -115,6 +116,7 @@ config_value UPLOAD_TO_OCI UPLOAD_TO_OCI
 config_value OCI_BACKUP_NAMESPACE OCI_BACKUP_NAMESPACE
 config_value OCI_BACKUP_BUCKET OCI_BACKUP_BUCKET
 config_value BACKUP_LOCAL_RETENTION_DAYS BACKUP_LOCAL_RETENTION_DAYS
+domain=''
 config_value LICITAHUB_DOMAIN domain
 config_value MIGRATION_BACKWARD_COMPATIBLE MIGRATION_BACKWARD_COMPATIBLE
 export LICITAHUB_ENV_FILE LICITAHUB_COMPOSE_FILE GHCR_OWNER GHCR_USERNAME GHCR_READ_TOKEN_FILE \
@@ -127,8 +129,9 @@ export LICITAHUB_ENV_FILE LICITAHUB_COMPOSE_FILE GHCR_OWNER GHCR_USERNAME GHCR_R
 [[ "$UPLOAD_TO_OCI" == true ]] || fail "Refusing release without required off-host backup upload"
 [[ "$MIGRATION_BACKWARD_COMPATIBLE" == I_CONFIRMED_BACKWARD_COMPATIBLE ]] || \
   fail "Explicit confirmation of backward-compatible database migrations is required"
-[[ "$BACKUP_LOCAL_RETENTION_DAYS" =~ ^[0-9]+$ ]] && (( BACKUP_LOCAL_RETENTION_DAYS >= 7 )) || \
+if [[ ! "$BACKUP_LOCAL_RETENTION_DAYS" =~ ^[0-9]+$ ]] || (( BACKUP_LOCAL_RETENTION_DAYS < 7 )); then
   fail "Backup retention must be an integer of at least seven days"
+fi
 valid_domain "$domain" || fail "LICITAHUB_DOMAIN is not a valid DNS name"
 
 private_file "$GHCR_READ_TOKEN_FILE"
@@ -136,8 +139,9 @@ private_file "$BACKUP_PASSPHRASE_FILE"
 [[ -d "$PRODUCTION_SECRET_DIR" && ! -L "$PRODUCTION_SECRET_DIR" ]] || fail "Production secret directory is unavailable"
 secret_dir_mode=$(stat -c '%a' -- "$PRODUCTION_SECRET_DIR") || fail "Could not validate production secret directory permissions"
 secret_dir_owner=$(stat -c '%u' -- "$PRODUCTION_SECRET_DIR") || fail "Could not validate production secret directory ownership"
-[[ "$secret_dir_owner" == "$EUID" ]] && (( (8#$secret_dir_mode & 077) == 0 )) || \
+if [[ "$secret_dir_owner" != "$EUID" ]] || (( (8#$secret_dir_mode & 077) != 0 )); then
   fail "Production secret directory must be owned by the deployment user and private"
+fi
 for secret_name in database_password rabbitmq_password smtp_password jwt-private.pem jwt-public.pem \
     tls-private-key.pem auth_recovery_hmac_key auth_outbox_encryption_key; do
   private_file "$PRODUCTION_SECRET_DIR/$secret_name" true

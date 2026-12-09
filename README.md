@@ -1,35 +1,84 @@
 # LicitaHub
 
-Fundação técnica de uma plataforma SaaS para apoiar empresas no acompanhamento de contratações públicas brasileiras. A Fase 01 entrega a infraestrutura e o diagnóstico Angular–Spring. A Fase 02 acrescenta cadastro, autenticação, recuperação de senha e gestão de sessões.
+LicitaHub é um projeto de portfólio para apoiar o acompanhamento e o planejamento de participação em contratações públicas brasileiras. O catálogo usa dados públicos do PNCP quando disponíveis. A aplicação é complementar aos canais oficiais e não envia propostas nem representa o Governo.
 
-A integração com o PNCP e os módulos de negócio estão planejados. O LicitaHub é uma ferramenta de apoio complementar aos canais oficiais.
+## Funcionalidades
 
-O back-end usa Spring Boot 4.2.0, Java 21 e JUnit 6. O front-end mantém Angular 21, CLI 21.2.31 e Material 21.
+- Cadastro, confirmação de e-mail, login, sessões e recuperação de senha por OTP.
+- Workspaces pessoais, empresariais e de demonstração, empresas, convites, equipes e RBAC.
+- Catálogo público PNCP com sincronização paginada em segundo plano; monitoramento por perfis e correspondência determinística.
+- Simulações de licitação identificadas como estimativas internas.
+- CRM de oportunidades com Kanban e lista; documentos privados e checklists; propostas comerciais; contratos e execução; agenda e tarefas.
+- Dashboard gerencial e relatórios com isolamento por workspace e permissões financeiras.
 
-## Desenvolvimento local
+O estado de implementação e as limitações de cada módulo estão no [roadmap](docs/08-roadmap.md). Integrações com o governo são somente leitura; etapas comerciais e documentos registrados pelo usuário não alteram sistemas oficiais.
 
-Pré-requisitos. Java 21, Node.js 22 compatível, npm, Docker com Compose e acesso aos registros de dependências. O Maven Wrapper instala a distribuição Maven fixada.
+## Arquitetura e tecnologias
 
-1. Se ainda não houver um `.env` na raiz, crie-o com `install -m 600 .env.example .env`. Preencha `POSTGRES_PASSWORD` com a credencial de desenvolvimento. Se for reutilizar um volume, use a senha vigente no PostgreSQL. Se 5432 estiver ocupada, configure `POSTGRES_PORT=55432`.
-2. Preencha `AUTH_RECOVERY_HMAC_KEY`, `AUTH_OUTBOX_ENCRYPTION_KEY` e `RABBITMQ_DEFAULT_PASS` com valores locais independentes, conforme o guia. Na raiz, rode `docker compose config --quiet` e `docker compose --profile mail up -d --wait postgres rabbitmq mailpit`.
-3. Em um terminal Bash na raiz, carregue o arquivo local com `set -a; source ./.env; set +a`. No mesmo terminal, execute `cd backend` e `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
-4. Em outro terminal, execute `cd frontend`, `npm ci` e `npm start`. Abra `http://localhost:4200/entrar`; após confirmar o e-mail e entrar, a aplicação abre `/dashboard`. No perfil de desenvolvimento, `/status` continua disponível para diagnóstico. Use `http://localhost:8025` para ler mensagens capturadas localmente.
+O produto é um monólito modular: uma API Spring Boot 4.2 com módulos organizados por domínio, um cliente Angular e serviços de suporte. Não há microsserviços.
 
-O cadastro pede e-mail e senha uma vez; confirmação normal do link funciona no navegador que iniciou o cadastro e não solicita a senha novamente. Se o link for aberto noutro navegador/dispositivo, a tela oferece reivindicação segura com senha própria. Recuperação usa código OTP de quatro dígitos por e-mail e senha nova. A conta e o evento de notificação são gravados em uma transação PostgreSQL; o RabbitMQ encaminha somente o identificador do evento e o consumidor envia por SMTP. O Mailpit permanece disponível como perfil local alternativo.
+- Java 21, Spring Boot, Spring Security, JWT e Argon2id.
+- Angular 21, TypeScript e Angular Material/CDK.
+- PostgreSQL 17 e Flyway; as migrações são incrementais e o Hibernate valida o esquema.
+- RabbitMQ/Spring AMQP para trabalho assíncrono. A Transactional Outbox grava a intenção no mesmo commit da operação de negócio; publicação e consumo são idempotentes e podem entregar pelo menos uma vez.
+- Docker Compose para desenvolvimento; Docker, Nginx, Terraform e GitHub Actions preparados para uma implantação futura.
 
-O Spring Boot lê as variáveis do processo após o carregamento pelo shell. Ele não lê o arquivo `.env` automaticamente. O Actuator responde em `http://127.0.0.1:8081/actuator/health`. Para reproduzir testes, verificar a migração ou configurar a IDE, consulte o [guia de ambiente](docs/07-ambiente-de-desenvolvimento.md) e o [plano de testes](docs/09-plano-de-testes.md).
+Os dados empresariais e pessoais são associados explicitamente a workspaces. O backend revalida vínculo, papel e autorização a cada operação; o frontend não é a barreira de segurança. OWNER, ADMIN, MANAGER, ANALYST e VIEWER possuem permissões distintas, inclusive para informações financeiras.
 
-## Estrutura
+## Segurança e limitações
 
-- `backend/` mantém a API, os perfis Spring, as migrações e os testes Java.
-- `frontend/` mantém o cliente Angular, o lockfile, o proxy local e os testes de componentes.
-- `docs/` mantém a visão, os requisitos, o roteiro, o diário e a matriz de rastreabilidade.
-- `docs/adr/` registra as decisões de arquitetura.
-- `docker-compose.yml` define PostgreSQL, RabbitMQ persistente e Mailpit opcional.
+Tokens de sessão são mantidos em cookies protegidos; OTP, senhas e tokens de autenticação não são armazenados em Web Storage. Payloads sensíveis da Outbox são cifrados. Arquivos ficam em armazenamento privado, com validação de formato, limite, checksum e autorização por workspace. Em produção, downloads exigem resultado `CLEAN`; documentos `NOT_SCANNED` permanecem bloqueados.
 
-[Arquitetura](docs/06-arquitetura.md) · [Roadmap](docs/08-roadmap.md) · [Diário técnico](docs/10-diario-tecnico.md) · [Rastreabilidade](docs/11-rastreabilidade-tecnica.md)
+O projeto não está homologado para hospedagem pública. Riscos conhecidos incluem uma vulnerabilidade HIGH transitiva `tar@7.5.24` apenas na árvore de desenvolvimento Angular (R-01), achados CRITICAL/HIGH nas imagens PostgreSQL e ClamAV e no estágio de build Node (R-02), além da pendência R-04 mantida aberta. A auditoria Maven R-03 consultou 178 componentes na OSV sem correspondências conhecidas. Achados de scanner precisam de triagem de aplicabilidade, não equivalem automaticamente a exploração. HTTPS real, runtime ARM64, backups externos/restauração e inspeção ClamAV final ainda dependem de homologação. Consulte [preparação de infraestrutura](deploy/README.md).
 
-[Autenticação e segurança](docs/12-autenticacao-e-seguranca.md) · [Fluxo local e provisionamento](docs/07-ambiente-de-desenvolvimento.md)
-# Infraestrutura cloud
+## Execução local
 
-A preparação OCI, Compose de produção, Nginx, Terraform, backups e workflows está em [deploy/README.md](deploy/README.md). Os arquivos são apenas preparação; não há recursos cloud criados ou autorização para publicação.
+Pré-requisitos: Java 21, Node.js 22, npm 10, Docker com Compose e acesso aos repositórios de dependências. O Maven Wrapper fixa a distribuição Maven.
+
+1. Crie o arquivo local de configuração, sem reutilizar credenciais de produção:
+
+   ```bash
+   install -m 600 .env.example .env
+   ```
+
+2. Preencha os valores locais necessários no `.env`. Para reutilizar um volume PostgreSQL existente, mantenha a senha já configurada nele. Confira a interpolação e inicie apenas os serviços locais:
+
+   ```bash
+   docker compose config --quiet
+   docker compose --profile mail up -d --wait postgres rabbitmq mailpit
+   ```
+
+3. Em um terminal Bash na raiz, exporte as variáveis e inicie o backend:
+
+   ```bash
+   set -a; source ./.env; set +a
+   cd backend
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+4. Em outro terminal, inicie o Angular:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm start
+   ```
+
+   Acesse `http://localhost:4200`. A porta SMTP/Web de Mailpit e o Actuator local estão descritos no [guia de ambiente](docs/07-ambiente-de-desenvolvimento.md). Spring Boot não carrega `.env` automaticamente; as variáveis precisam estar no ambiente do processo.
+
+## Testes
+
+```bash
+cd backend && ./mvnw -B -ntp clean verify
+cd ../frontend && npm run test:toolchain
+npm test -- --watch=false
+npm run build -- --configuration production
+```
+
+Integrações usam containers descartáveis quando Testcontainers está disponível. Evidência de referência: o clone limpo do baseline concluiu 137 testes Java e `PackagedJarIT`; nesta revisão passaram 74 testes Angular, o teste da toolchain npm e 31 cenários operacionais simulados. O build Angular de produção desta revisão gerou bundle inicial de 343,09 kB e 7 avisos CSS por componente, sem ultrapassar o limite inicial de 500 kB. Esses resultados não equivalem a homologação cloud.
+
+## Documentação
+
+- [Visão do produto](docs/01-visao-do-produto.md) · [Arquitetura](docs/06-arquitetura.md) · [Roadmap e pendências](docs/08-roadmap.md)
+- [Ambiente de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md) · [Plano de testes](docs/09-plano-de-testes.md)
+- [Segurança e autenticação](docs/12-autenticacao-e-seguranca.md) · [Preparação de infraestrutura](deploy/README.md)

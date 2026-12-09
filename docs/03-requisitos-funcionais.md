@@ -5,10 +5,10 @@
 | RF-01 | Consultar o contrato de diagnóstico em desenvolvimento por HTTP | Implementado |
 | RF-02 | Exibir carregamento, confirmação ou falha com opção de nova tentativa | Implementado |
 | RF-03 | Padronizar erros MVC da API preservando os códigos HTTP | Implementado |
-| RF-04 | Gerir empresas, workspaces pessoal e de demonstração e permissões por vínculo | Base implementada; evolução empresarial pendente |
+| RF-04 | Gerir empresas, workspaces pessoal e de demonstração e permissões por vínculo | Implementado; permissões e isolamento são verificados no backend |
 | RF-05 | Consultar contratações abertas reais do PNCP, filtrar, paginar, iniciar simulações privadas e monitorar compatibilidade por workspace | Catálogo e monitoramento implementados; homologação real do PNCP depende da disponibilidade externa |
 | RF-06 | Gerir documentos, habilitação, propostas comerciais, contratos administrativos, agenda e notificações | Implementado; agenda deriva prazos dos módulos de origem e mantém tarefas por workspace |
-| RF-07 | Produzir indicadores, relatórios e auditoria de operações | Planejado |
+| RF-07 | Produzir indicadores, relatórios e auditoria de operações | Implementado para dashboard gerencial e relatórios atuais; métricas usam registros do workspace e respeitam permissões |
 
 A matriz de evidências está em [rastreabilidade técnica](11-rastreabilidade-tecnica.md).
 
@@ -22,7 +22,7 @@ A matriz de evidências está em [rastreabilidade técnica](11-rastreabilidade-t
 | RF02-04 | Listar e revogar sessões próprias | Implementado |
 | RF02-05 | Recuperação por OTP de quatro dígitos, autorização temporária de redefinição, alteração de senha e revogação das sessões anteriores | Implementado |
 | RF02-06 | Limitar abuso e registrar eventos de segurança | Implementado |
-| RF02-07 | Fornecer identificador estável para futura autorização | Implementado. RBAC e isolamento empresarial seguem planejados |
+| RF02-07 | Fornecer identificador estável para autorização | Implementado; RBAC e isolamento multi-tenant estão descritos no requisito RF-04 |
 
 [Contratos e fluxos](12-autenticacao-e-seguranca.md)
 
