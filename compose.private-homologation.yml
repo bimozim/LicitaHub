@@ -1,0 +1,45 @@
+# Overlay for an isolated private staging VM only. Every data directory is ephemeral.
+# Never use this file for production data or with real user documents.
+services:
+  database:
+    volumes: !override []
+    tmpfs:
+      - /var/lib/postgresql/data:rw,noexec,nosuid,size=2g
+
+  rabbitmq:
+    volumes: !override
+      - ./deploy/rabbitmq/bootstrap-rabbitmq.sh:/usr/local/bin/licitahub-bootstrap-rabbitmq.sh:ro
+    tmpfs:
+      - /var/lib/rabbitmq:rw,noexec,nosuid,size=256m
+
+  clamav:
+    volumes: !override []
+    tmpfs:
+      - /var/lib/clamav:rw,noexec,nosuid,size=1g
+
+  backend:
+    volumes: !override []
+    tmpfs:
+      - /var/lib/licitahub/private-documents:rw,noexec,nosuid,size=512m
+    environment:
+      AUTH_SMTP_HOST: mailpit
+      AUTH_SMTP_PORT: "1025"
+      AUTH_SMTP_USER: ""
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+    depends_on:
+      mailpit: {condition: service_started}
+
+  edge:
+    ports: !override
+      - 127.0.0.1:18080:8080
+      - 127.0.0.1:18443:8443
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    networks: [data]
+    ports:
+      - 127.0.0.1:18025:8025
+    mem_limit: 128m

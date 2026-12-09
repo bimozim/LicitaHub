@@ -1,0 +1,74 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - certbot
+  - ufw
+  - unattended-upgrades
+  - fail2ban
+  - chrony
+  - curl
+  - gnupg
+  - postgresql-client
+  - python3-venv
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/60-licitahub-hardening.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AuthenticationMethods publickey
+  - path: /etc/fail2ban/jail.d/sshd.local
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 5
+      findtime = 10m
+      bantime = 1h
+  - path: /etc/docker/daemon.json
+    owner: root:root
+    permissions: "0644"
+    content: |
+      {
+        "live-restore": true,
+        "log-driver": "json-file",
+        "log-opts": {"max-size": "10m", "max-file": "5"}
+      }
+  - path: /etc/sysctl.d/90-licitahub-network.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      net.ipv4.conf.all.rp_filter = 1
+      net.ipv4.conf.default.rp_filter = 1
+      net.ipv4.tcp_syncookies = 1
+
+runcmd:
+  - [systemctl, enable, --now, chrony]
+  - [systemctl, enable, --now, unattended-upgrades]
+  - [systemctl, enable, --now, fail2ban]
+  - [systemctl, enable, --now, docker]
+  - [python3, -m, venv, /opt/oci-cli]
+  - [/opt/oci-cli/bin/pip, install, --disable-pip-version-check, --no-input, oci-cli==3.97.1]
+  - [ln, -sfn, /opt/oci-cli/bin/oci, /usr/local/bin/oci]
+  - [systemctl, reload, ssh]
+  - [sysctl, --system]
+  - [ufw, default, deny, incoming]
+  - [ufw, default, allow, outgoing]
+  - [ufw, allow, from, "${admin_cidr}", to, any, port, "22", proto, tcp]
+%{ if public_web_ingress_enabled ~}
+  - [ufw, allow, "80/tcp"]
+  - [ufw, allow, "443/tcp"]
+%{ endif ~}
+  - [ufw, --force, enable]
+  - [timedatectl, set-timezone, UTC]
+  - [install, -d, -o, root, -g, root, -m, "0700", /etc/licitahub/secrets]
+  - [install, -d, -o, root, -g, root, -m, "0750", /opt/licitahub]
+  - [install, -d, -o, root, -g, root, -m, "0700", /var/backups/licitahub]

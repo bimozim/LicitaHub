@@ -3,6 +3,7 @@ spring:
     name: licitahub
   datasource:
     hikari:
+      schema: licitahub
       connection-init-sql: SET TIME ZONE 'UTC'
   jpa:
     open-in-view: false
@@ -23,6 +24,25 @@ spring:
     encoding:
       charset: UTF-8
       force: true
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_DEFAULT_USER:}
+    password: ${RABBITMQ_DEFAULT_PASS:}
+    virtual-host: ${RABBITMQ_DEFAULT_VHOST:/}
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        default-requeue-rejected: false
+        prefetch: 1
 server:
   error:
     include-message: never
@@ -30,6 +50,9 @@ server:
     include-stacktrace: never
     include-exception: false
 management:
+  health:
+    mail:
+      enabled: false
   server:
     port: 8081
     address: 127.0.0.1
@@ -48,3 +71,27 @@ management:
       show-components: never
       probes:
         enabled: false
+licitahub:
+  demo:
+    enabled: ${DEMO_WORKSPACE_ENABLED:false}
+  pncp:
+    sync:
+      enabled: ${PNCP_SYNC_ENABLED:true}
+      schedule-cron: ${PNCP_SYNC_CRON:0 0 4 * * *}
+      dispatch-interval: ${PNCP_SYNC_DISPATCH_INTERVAL:5s}
+  auth:
+    issuer: ${AUTH_ISSUER:licitahub}
+    frontend-origin: ${AUTH_FRONTEND_ORIGIN:http://localhost:4200}
+    private-key: ${AUTH_PRIVATE_KEY_FILE:}
+    public-key: ${AUTH_PUBLIC_KEY_FILE:}
+    previous-public-key: ${AUTH_PREVIOUS_PUBLIC_KEY_FILE:}
+    mail-from: ${AUTH_MAIL_FROM:no-reply@licitahub.test}
+    recovery-hmac-key: ${AUTH_RECOVERY_HMAC_KEY:}
+    outbox-encryption-key: ${AUTH_OUTBOX_ENCRYPTION_KEY:}
+  documents:
+    calendar-zone: ${LICITAHUB_CALENDAR_ZONE:America/Campo_Grande}
+    storage-path: ${LICITAHUB_DOCUMENT_STORAGE_PATH:${user.home}/.local/share/licitahub/private-documents}
+    max-bytes: ${LICITAHUB_DOCUMENT_MAX_BYTES:10485760}
+  agenda:
+    calendar-zone: ${LICITAHUB_CALENDAR_ZONE:America/Campo_Grande}
+    reminder-interval: ${LICITAHUB_AGENDA_REMINDER_INTERVAL:60000}

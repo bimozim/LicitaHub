@@ -1,0 +1,17 @@
+[Unit]
+Description=Encrypted LicitaHub backup with application writes paused
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/licitahub/backup.env
+EnvironmentFile=/etc/licitahub/production.env
+ExecStart=/opt/licitahub/deploy/scripts/backup-maintenance.sh
+TimeoutStartSec=2h
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/licitahub-data /var/lib/docker /run/docker.sock
+NoNewPrivileges=true

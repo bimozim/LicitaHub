@@ -1,0 +1,76 @@
+<section class="documents-page" aria-labelledby="documents-title">
+  <header class="page-heading"><div><p class="eyebrow">GESTÃO OPERACIONAL</p><h1 id="documents-title">Documentos</h1><p>Centralize arquivos privados e acompanhe suas datas de validade.</p></div>
+    <button mat-flat-button type="button" (click)="beginCreate()">＋ Adicionar documento</button></header>
+  <p class="disclaimer">O estado de validade é calculado pela data informada. Ele não confirma autenticidade nem aceitação jurídica do documento. Confira sempre os requisitos do edital.</p>
+  @if(notice()){<p class="notice" role="status">{{notice()}}</p>}
+  @if(error()){<p class="error-message" role="alert">{{error()}}</p>}
+  @if(loading()){<div class="loading" role="status"><mat-spinner diameter="24"/><span>Carregando documentos…</span></div>}
+
+  <section class="summary" aria-label="Resumo de validade">
+    <article><span>Documentos listados</span><strong>{{result()?.total??0}}</strong></article>
+    <article><span>Próximos do vencimento</span><strong>{{result()?.expiringCount??0}}</strong></article>
+    <article><span>Vencidos</span><strong>{{result()?.expiredCount??0}}</strong></article>
+  </section>
+
+  <section class="alert-settings" aria-labelledby="alerts-title"><div><h2 id="alerts-title">Alertas de vencimento</h2><p>Notificações internas e, se ativado, envio por e-mail conforme as preferências do espaço.</p></div>
+    <div class="alert-options">@for(day of [30,15,7,1];track day){<mat-checkbox [checked]="alertDays().includes(day)" (change)="toggleDay(day)">{{day}} dias</mat-checkbox>}
+      <mat-checkbox [checked]="emailEnabled()" (change)="emailEnabled.set($event.checked)">E-mail</mat-checkbox>
+      <button mat-stroked-button type="button" (click)="saveSettings()">Salvar alertas</button></div>
+  </section>
+
+  @if(opportunityId){<section class="checklists" aria-labelledby="checklist-title"><header><div><h2 id="checklist-title">Checklist da oportunidade</h2><p>Os requisitos específicos devem ser conferidos no edital e na legislação aplicável.</p></div><button mat-stroked-button type="button" (click)="createChecklist()">＋ Checklist por categorias</button></header>
+    @for(checklist of checklists();track checklist.id){<article class="checklist-card"><h3>{{checklist.title}}</h3><p class="disclaimer">{{checklist.disclaimer}}</p>
+      @for(item of checklist.requirements;track item.id){<div class="requirement-row"><div><strong>{{item.title}}</strong><small>{{labelCategory(item.category)}} · {{requirementLabel[item.status]}}{{item.documentTitle?' · '+item.documentTitle:''}}</small></div>
+        <mat-form-field appearance="outline"><mat-label>Documento</mat-label><mat-select [value]="requirementDocument[item.id]||item.documentId||''" (selectionChange)="requirementDocument[item.id]=$event.value">
+          <mat-option value="">Sem documento</mat-option>@for(document of documents();track document.id){<mat-option [value]="document.id">{{document.title}} · {{labelValidity(document.validity)}}</mat-option>}
+        </mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Acompanhamento</mat-label><mat-select [value]="requirementStatus[item.id]||item.status" (selectionChange)="requirementStatus[item.id]=$event.value">
+          @for(status of requirementStatuses;track status){<mat-option [value]="status">{{requirementLabel[status]}}</mat-option>}
+        </mat-select></mat-form-field>
+        <button mat-button type="button" (click)="updateRequirement(checklist,item)">Salvar</button>
+      </div>}
+    </article>} @empty {<p class="empty-inline">Ainda não há checklist para esta oportunidade.</p>}
+  </section>}
+
+  @if(showForm()){
+    <form class="document-form" (ngSubmit)="save()" aria-label="Cadastro de documento">
+      <header><div><h2>{{editVersion===null?'Adicionar documento':'Editar metadados'}}</h2><p>PDF, PNG ou JPEG · máximo de 10 MB.</p></div><button mat-button type="button" (click)="showForm.set(false)">Fechar</button></header>
+      <div class="form-grid">
+        <mat-form-field appearance="outline"><mat-label>Título</mat-label><input matInput name="title" [(ngModel)]="form.title" maxlength="180" required></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Categoria</mat-label><mat-select name="category" [(ngModel)]="form.category" required>@for(item of categories;track item){<mat-option [value]="item">{{categoryLabel[item]}}</mat-option>}</mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Emissor</mat-label><input matInput name="issuer" [(ngModel)]="form.issuer" maxlength="180"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Número de referência</mat-label><input matInput name="referenceNumber" [(ngModel)]="form.referenceNumber" maxlength="120"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Data de emissão</mat-label><input matInput type="date" name="issuedOn" [(ngModel)]="form.issuedOn"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Vencimento</mat-label><input matInput type="date" name="expiresOn" [(ngModel)]="form.expiresOn"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Descrição</mat-label><textarea matInput name="description" rows="2" maxlength="2000" [(ngModel)]="form.description"></textarea></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Etiquetas, separadas por vírgula</mat-label><input matInput name="labels" [(ngModel)]="form.labels" maxlength="800"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Observações</mat-label><textarea matInput name="notes" rows="2" maxlength="4000" [(ngModel)]="form.notes"></textarea></mat-form-field>
+        @if(editVersion===null){<label class="file-input">Arquivo<input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" (change)="selectFile($event)" required><small>{{file?.name||'Selecione um PDF, PNG ou JPEG'}}</small></label>}
+      </div>
+      @if(uploading()){<mat-progress-bar mode="determinate" [value]="uploadProgress()" aria-label="Progresso do envio"/>}
+      <footer><button mat-button type="button" (click)="showForm.set(false)">Cancelar</button><button mat-flat-button type="submit" [disabled]="uploading()||!form.title.trim()">{{uploading()?'Enviando…':editVersion===null?'Enviar documento':'Salvar metadados'}}</button></footer>
+    </form>
+  }
+
+  <div class="toolbar">
+    <mat-form-field appearance="outline"><mat-label>Pesquisar</mat-label><input matInput name="search" [(ngModel)]="search" (keyup.enter)="page=0;load()"></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Categoria</mat-label><mat-select [(ngModel)]="category"><mat-option value="">Todas</mat-option>@for(item of categories;track item){<mat-option [value]="item">{{categoryLabel[item]}}</mat-option>}</mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Validade</mat-label><mat-select [(ngModel)]="validity"><mat-option value="">Todas</mat-option>@for(item of validities;track item){<mat-option [value]="item">{{validityLabel[item]}}</mat-option>}</mat-select></mat-form-field>
+    <mat-checkbox [(ngModel)]="archived">Incluir arquivados</mat-checkbox><button mat-stroked-button type="button" (click)="page=0;load()">Pesquisar</button>
+  </div>
+
+  @if(result();as pageResult){<div class="table-wrap"><table><thead><tr><th>Documento</th><th>Categoria</th><th>Validade</th><th>Versão</th><th>Atualização</th><th>Ações</th></tr></thead><tbody>
+    @for(row of pageResult.items;track row.id){<tr><td><button class="link-button" type="button" (click)="loadDetails(row)">{{row.title}}</button><small>{{row.issuer||'Emissor não informado'}}</small></td><td>{{categoryLabel[row.category]}}</td><td><span [class]="'validity '+row.validity.toLowerCase()">{{validityLabel[row.validity]}}</span><small>{{row.expiresOn?(row.expiresOn|date:'dd/MM/yyyy'):'—'}}</small></td><td>{{row.latestVersion?'v'+row.latestVersion.versionNumber:'—'}}</td><td>{{row.updatedAt|date:'dd/MM/yyyy HH:mm'}}</td><td><button mat-button type="button" (click)="loadDetails(row)">Detalhes</button></td></tr>}
+    @empty{<tr><td colspan="6" class="empty-inline">{{loading()?'Carregando…':'Nenhum documento encontrado.'}}</td></tr>}
+  </tbody></table></div><div class="pagination"><button mat-button type="button" [disabled]="page===0" (click)="page=page-1;load()">Anterior</button><span>{{pageResult.total}} documentos · página {{page+1}}</span><button mat-button type="button" [disabled]="(page+1)*pageResult.size>=pageResult.total" (click)="page=page+1;load()">Próxima</button></div>}
+
+  @if(selected();as doc){<section class="detail-panel" aria-labelledby="detail-title"><header><div><p class="eyebrow">{{categoryLabel[doc.category]}}</p><h2 id="detail-title">{{doc.title}}</h2><p>{{doc.issuer||'Emissor não informado'}} · {{validityLabel[doc.validity]}}</p></div><button mat-button type="button" (click)="selected.set(null)">Fechar</button></header>
+    @if(doc.latestVersion?.scanStatus==='NOT_SCANNED'){<p class="scan-warning" role="note">Arquivo ainda não inspecionado contra malware. O LicitaHub não possui mecanismo antivírus ativo neste ambiente; faça download somente se reconhecer a origem.</p>}
+    <p>{{doc.description||'Sem descrição.'}}</p><dl><div><dt>Referência</dt><dd>{{doc.referenceNumber||'—'}}</dd></div><div><dt>Emissão</dt><dd>{{doc.issuedOn?(doc.issuedOn|date:'dd/MM/yyyy'):'—'}}</dd></div><div><dt>Vencimento</dt><dd>{{doc.expiresOn?(doc.expiresOn|date:'dd/MM/yyyy'):'Sem vencimento informado'}}</dd></div><div><dt>Responsável</dt><dd>{{doc.responsibleEmail||'—'}}</dd></div><div><dt>Observações</dt><dd>{{doc.notes||'—'}}</dd></div></dl>
+    <div class="detail-actions"><button mat-stroked-button type="button" (click)="download()">Baixar versão atual</button><button mat-button type="button" (click)="edit()">Editar metadados</button>
+      @if(doc.archived){<button mat-flat-button type="button" (click)="setArchived(true)">Restaurar</button>}@else{<button mat-button type="button" (click)="setArchived(false)">Arquivar</button>}</div>
+    @if(!doc.archived){<label class="file-input version-input">Enviar nova versão<input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" (change)="onFileChange($event,true)"><small>{{newVersionFile?.name||'PDF, PNG ou JPEG · até 10 MB'}}</small></label><button mat-stroked-button type="button" [disabled]="!newVersionFile||uploading()" (click)="uploadVersion()">{{uploading()?'Enviando…':'Adicionar versão'}}</button>}
+    <section class="versions"><h3>Histórico de versões</h3>@for(version of versions();track version.id){<div class="version-row"><div><strong>Versão {{version.versionNumber}} · {{version.fileName}}</strong><small>{{formattedSize(version.byteSize)}} · SHA-256 {{version.sha256}} · {{version.scanStatus==='NOT_SCANNED'?'Não verificado':version.scanStatus}}</small></div><button mat-button type="button" (click)="download(version)">Baixar</button></div>}</section>
+    <section class="history"><h3>Histórico de auditoria</h3>@for(event of history();track event.createdAt+event.eventType){<article><strong>{{event.eventType}}</strong><time>{{event.createdAt|date:'dd/MM/yyyy HH:mm'}}</time><pre>{{event.details}}</pre></article>}@empty{<p>Sem eventos.</p>}</section>
+  </section>}
+</section>

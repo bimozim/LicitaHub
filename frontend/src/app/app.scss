@@ -1,5 +1,4 @@
-main {
-  max-width: 42rem;
-  margin: 3rem auto;
-  padding-inline: 1rem;
-}
+main { max-width: 74rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 2rem; }
+.shell { background: #102841; padding: .9rem clamp(1rem, 5vw, 4rem); }
+.shell a { display: inline-block; color: #fff; text-decoration: none; }
+.shell h1 { font-size: 1.3rem; margin: 0; font-weight: 750; letter-spacing: -.02em; }

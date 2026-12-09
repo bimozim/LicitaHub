@@ -1,0 +1,142 @@
+<section class="opportunities-page" aria-labelledby="opportunities-title">
+  <header class="page-heading">
+    <div><p class="eyebrow">GESTÃO COMERCIAL</p><h1 id="opportunities-title">Oportunidades</h1>
+      <p>Acompanhe internamente contratações e decisões comerciais do espaço ativo.</p></div>
+    <button mat-flat-button type="button" (click)="beginCreate()">＋ Nova oportunidade</button>
+  </header>
+  <p class="disclaimer">As etapas e valores pretendidos são registros internos. Eles não alteram a situação oficial no PNCP nem enviam propostas ao governo.</p>
+  <nav class="crm-tabs" aria-label="Visualização de oportunidades">
+    <button type="button" [class.active]="tab()==='FUNNEL'" [attr.aria-current]="tab()==='FUNNEL'?'page':null" (click)="selectTab('FUNNEL')">Funil</button>
+    <button type="button" [class.active]="tab()==='LIST'" [attr.aria-current]="tab()==='LIST'?'page':null" (click)="selectTab('LIST')">Lista</button>
+    <button type="button" [class.active]="tab()==='METRICS'" [attr.aria-current]="tab()==='METRICS'?'page':null" (click)="selectTab('METRICS')">Análise de métricas</button>
+  </nav>
+  @if(crm();as metrics){<section class="crm-indicators" aria-label="Indicadores de oportunidades">
+    <article><span>Oportunidades ativas</span><strong>{{metrics.active}}</strong><small>Etapas em andamento</small></article>
+    <article><span>Valor total estimado</span><strong>{{metrics.activeEstimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong><small>{{metrics.includesInternalEstimates?'Estimativas oficiais e internas':'Somente estimativas oficiais PNCP'}}</small></article>
+    <article><span>Em proposta</span><strong>{{metrics.proposal}}</strong><small>Enviada, em disputa ou aguardando resultado</small></article>
+    <article><span>Vencidas</span><strong>{{metrics.won}}</strong><small>Marcadas como vencidas</small></article>
+    <article><span>Perdidas</span><strong>{{metrics.lost}}</strong><small>Marcadas como perdidas</small></article>
+    <article><span>Taxa de sucesso</span><strong>{{metrics.successRate|number:'1.2-2':'pt-BR'}}%</strong><small>{{metrics.winsInPeriod}} vencidas ÷ {{metrics.winsInPeriod+metrics.lossesInPeriod}} vencidas e perdidas no período</small></article>
+  </section>}
+  @if(notice()){<p class="notice" role="status">{{notice()}}</p>}
+  @if(error()){<p class="error-message" role="alert">{{error()}}</p>}
+
+  @if(showForm()){
+    <form class="opportunity-form" #form="ngForm" (ngSubmit)="save()" aria-label="Formulário de oportunidade">
+      <div class="form-heading"><div><h2>{{editVersion===null?'Nova oportunidade manual':'Editar oportunidade'}}</h2><p>Os valores internos permanecem separados dos valores oficiais.</p></div>
+        <button mat-button type="button" (click)="showForm.set(false)">Fechar</button></div>
+      <div class="form-grid">
+        <mat-form-field appearance="outline"><mat-label>Título</mat-label><input matInput name="title" [(ngModel)]="draft.title" required maxlength="160"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Órgão contratante</mat-label><input matInput name="contractingAuthority" [(ngModel)]="draft.contractingAuthority" maxlength="180"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Descrição</mat-label><textarea matInput name="description" [(ngModel)]="draft.description" rows="2" maxlength="3000"></textarea></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Valor estimado (R$)</mat-label><input matInput name="estimatedValue" type="number" min="0" step="0.01" [(ngModel)]="draft.estimatedValue"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Origem do valor estimado</mat-label><mat-select name="estimatedValueSource" [(ngModel)]="draft.estimatedValueSource"><mat-option value="INTERNAL">Estimativa interna</mat-option><mat-option value="OFFICIAL" [disabled]="!canMarkOfficial()">Valor oficial PNCP</mat-option></mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Valor pretendido (R$)</mat-label><input matInput name="proposedValue" type="number" min="0" step="0.01" [(ngModel)]="draft.proposedValue"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Prazo de apresentação</mat-label><input matInput name="proposalDeadline" type="datetime-local" [(ngModel)]="draft.proposalDeadline"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Responsável interno</mat-label><mat-select name="responsibleUserId" [(ngModel)]="draft.responsibleUserId"><mat-option value="">Sem responsável</mat-option>@for(person of assignees();track person.id){<mat-option [value]="person.id">{{person.email}}</mat-option>}</mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Prioridade</mat-label><mat-select name="priority" [(ngModel)]="draft.priority"><mat-option value="LOW">Baixa</mat-option><mat-option value="MEDIUM">Média</mat-option><mat-option value="HIGH">Alta</mat-option><mat-option value="URGENT">Urgente</mat-option></mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Etiquetas, separadas por vírgula</mat-label><input matInput name="labels" [(ngModel)]="draft.labels" placeholder="TI, urgente"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Observações</mat-label><textarea matInput name="notes" [(ngModel)]="draft.notes" rows="2" maxlength="5000"></textarea></mat-form-field>
+      </div>
+      <footer class="form-actions"><button mat-button type="button" (click)="showForm.set(false)">Cancelar</button><button mat-flat-button type="submit" [disabled]="form.invalid||saving()">{{saving()?'Salvando…':'Salvar oportunidade'}}</button></footer>
+    </form>
+  }
+
+  @if(tab()==='METRICS'){
+    <section class="metrics-panel" aria-labelledby="metrics-title">
+      <header class="metrics-heading"><div><p class="eyebrow">ANÁLISE COMERCIAL</p><h2 id="metrics-title">Desempenho das oportunidades</h2><p>Registros simulados aparecem separados e não integram os indicadores reais.</p></div>
+        <mat-form-field appearance="outline"><mat-label>Período</mat-label><mat-select [value]="metricsPeriod()" (selectionChange)="periodChanged($event.value)">@for(option of periodOptions;track option.value){<mat-option [value]="option.value">{{option.label}}</mat-option>}</mat-select></mat-form-field></header>
+      @if(metricsPeriod()==='CUSTOM'){<div class="date-filters"><mat-form-field appearance="outline"><mat-label>De</mat-label><input matInput type="date" [ngModel]="metricsFrom()" (ngModelChange)="metricsFrom.set($event)"></mat-form-field><mat-form-field appearance="outline"><mat-label>Até</mat-label><input matInput type="date" [ngModel]="metricsTo()" (ngModelChange)="metricsTo.set($event)"></mat-form-field><button mat-stroked-button type="button" (click)="applyCustomPeriod()">Aplicar</button></div>}
+      @if(metricsLoading()){<div class="loading" role="status"><mat-spinner diameter="25"></mat-spinner><span>Calculando indicadores…</span></div>}
+      @if(crm();as data){@if(data.simulated>0){<p class="simulated-notice">{{data.simulated}} oportunidade(s) simulada(s) permanecem separadas e não entram nos indicadores reais.</p>}<div class="analytics-grid">
+        <article class="analytics-card funnel-card"><h3>Distribuição atual por etapa</h3><p>Contagens e estimativas de oportunidades reais não arquivadas.</p>
+          @for(row of data.funnel;track row.stage){<div class="funnel-row"><span>{{stageName(row.stage)}}</span><strong>{{row.count}}</strong><div class="funnel-track"><i [style.width.%]="funnelWidth(row.count)"></i></div><small>{{row.estimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</small></div>}
+        </article>
+        <article class="analytics-card trend-card"><div class="analytics-card-heading"><div><h3>Evolução temporal</h3><p>Aberturas e movimentações para vencida/perdida.</p></div><div class="chart-switch" role="group" aria-label="Tipo de gráfico"><button type="button" [attr.aria-pressed]="reportChart()==='LINE'" (click)="reportChart.set('LINE')">Linhas</button><button type="button" [attr.aria-pressed]="reportChart()==='BAR'" (click)="reportChart.set('BAR')">Barras</button></div></div>
+          @if(reportChart()==='LINE'){<svg class="trend-svg" viewBox="0 0 100 100" role="img" aria-label="Gráfico de linhas de oportunidades criadas, vencidas e perdidas"><line x1="0" y1="88" x2="100" y2="88"></line><polyline class="created-line" [attr.points]="chartLine('created')"></polyline><polyline class="won-line" [attr.points]="chartLine('won')"></polyline><polyline class="lost-line" [attr.points]="chartLine('lost')"></polyline></svg>}
+          @else{<div class="bar-chart" role="img" aria-label="Gráfico de barras de oportunidades criadas, vencidas e perdidas">@for(row of data.evolution;track row.bucket){<div class="bar-group" [attr.aria-label]="trendLabel(row)"><i class="created-bar" [style.height.%]="barHeight(row.created,data.evolution)"></i><i class="won-bar" [style.height.%]="barHeight(row.won,data.evolution)"></i><i class="lost-bar" [style.height.%]="barHeight(row.lost,data.evolution)"></i><small>{{monthLabel(row.bucket)}}</small></div>}</div>}
+          <div class="chart-legend"><span class="created-dot">Criadas</span><span class="won-dot">Vencidas</span><span class="lost-dot">Perdidas</span></div>
+          <div class="trend-table"><table><thead><tr><th>Período</th><th>Criadas</th><th>Vencidas</th><th>Perdidas</th></tr></thead><tbody>@for(row of data.evolution;track row.bucket){<tr><td>{{monthLabel(row.bucket)}}</td><td>{{row.created}}</td><td>{{row.won}}</td><td>{{row.lost}}</td></tr>}</tbody></table></div>
+        </article>
+        <article class="analytics-card authority-card"><h3>Principais órgãos contratantes</h3><p>Até oito órgãos por oportunidades criadas no período.</p>@for(row of data.authorities;track row.authority){<div class="authority-row"><span>{{row.authority}}</span><strong>{{row.count}}</strong><small>{{row.estimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</small></div>}@empty{<p class="empty-inline">Sem oportunidades no período.</p>}</article>
+      </div>
+      <p class="metric-definition">Critérios: oportunidades ativas, em proposta, vencidas, perdidas e valores representam o estado atual do funil. A taxa de sucesso é vencidas ÷ (vencidas + perdidas) entre oportunidades reais não arquivadas cuja atualização ocorreu no período; sem resultados, é 0%. A evolução registra criações e movimentações históricas do período. Simulações são excluídas. Valores estimados não representam receita recebida.</p>
+      <section class="report-builder" aria-labelledby="crm-report-title"><div class="report-heading"><div><p class="eyebrow">EXPORTAÇÃO</p><h3 id="crm-report-title">Gerar relatório</h3><p>Escolha o conteúdo. Os arquivos seguem o workspace, o período e as permissões da sua conta.</p></div><mat-form-field appearance="outline"><mat-label>Período do relatório</mat-label><mat-select [value]="reportPeriod()" (selectionChange)="setReportPeriod($event.value)">@for(option of reportPeriodOptions;track option.value){<mat-option [value]="option.value">{{option.label}}</mat-option>}</mat-select></mat-form-field></div>
+        @if(reportPeriod()==='CUSTOM'){<div class="date-filters"><mat-form-field appearance="outline"><mat-label>De</mat-label><input matInput type="date" [ngModel]="reportFrom()" (ngModelChange)="reportFrom.set($event)"></mat-form-field><mat-form-field appearance="outline"><mat-label>Até</mat-label><input matInput type="date" [ngModel]="reportTo()" (ngModelChange)="reportTo.set($event)"></mat-form-field></div>}
+        <div class="report-options">@for(section of reportSectionOptions;track section.key){<label><input type="checkbox" [checked]="reportSections().includes(section.key)" (change)="toggleReportSection(section.key,$any($event.target).checked)">{{section.label}}</label>}</div>
+        <div class="report-actions"><button mat-stroked-button type="button" [disabled]="!!reportBusy()||!reportSections().length" (click)="exportCrm('pdf',true)">{{reportBusy()==='preview'?'Preparando…':'Pré-visualizar PDF'}}</button><button mat-flat-button type="button" [disabled]="!!reportBusy()||!reportSections().length" (click)="exportCrm('pdf')">{{reportBusy()==='pdf'?'Gerando…':'Baixar PDF'}}</button><button mat-stroked-button type="button" [disabled]="!!reportBusy()||!reportSections().length" (click)="exportCrm('csv')">{{reportBusy()==='csv'?'Gerando…':'Exportar CSV'}}</button></div>
+        @if(pdfPreview()){<div class="pdf-preview"><div><strong>Prévia do relatório</strong><button mat-button type="button" (click)="closePreview()">Fechar prévia</button></div><iframe [src]="pdfPreview()" title="Pré-visualização do relatório de oportunidades"></iframe></div>}
+      </section>}
+      @else if(!metricsLoading()){<div class="empty-state"><h3>Métricas indisponíveis</h3><p>Não foi possível carregar dados deste workspace ou período.</p><button mat-stroked-button type="button" (click)="loadMetrics()">Tentar novamente</button></div>}
+    </section>
+  }
+
+  @if(tab()!=='METRICS'){
+  <div class="toolbar">
+    <mat-form-field appearance="outline" class="search"><mat-label>Pesquisar oportunidades</mat-label><input matInput name="search" [(ngModel)]="searchText" (keyup.enter)="changeFilter()"></mat-form-field>
+    @if(tableView()){<mat-form-field appearance="outline"><mat-label>Etapa</mat-label><mat-select [(ngModel)]="filterStage" (selectionChange)="changeFilter()"><mat-option value="">Todas</mat-option>@for(stage of stages;track stage){<mat-option [value]="stage">{{stageLabel[stage]}}</mat-option>}</mat-select></mat-form-field>}
+    <mat-form-field appearance="outline"><mat-label>Responsável</mat-label><mat-select [(ngModel)]="filterResponsible" (selectionChange)="changeFilter()"><mat-option value="">Todos</mat-option>@for(person of assignees();track person.id){<mat-option [value]="person.id">{{person.email}}</mat-option>}</mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Prioridade</mat-label><mat-select [(ngModel)]="filterPriority" (selectionChange)="changeFilter()"><mat-option value="">Todas</mat-option>@for(priority of ['LOW','MEDIUM','HIGH','URGENT'];track priority){<mat-option [value]="priority">{{labelPriority($any(priority))}}</mat-option>}</mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Origem</mat-label><mat-select [(ngModel)]="filterSource" (selectionChange)="changeFilter()"><mat-option value="">Todas</mat-option>@for(source of ['PNCP','MONITORING','MANUAL','SIMULATION'];track source){<mat-option [value]="source">{{labelSource($any(source))}}</mat-option>}</mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Prazo</mat-label><mat-select [(ngModel)]="deadlineFilter" (selectionChange)="changeFilter()"><mat-option value="">Todos</mat-option><mat-option value="UPCOMING">Próximos 30 dias</mat-option><mat-option value="OVERDUE">Atrasados</mat-option></mat-select></mat-form-field>
+    @if(tableView()){<mat-form-field appearance="outline"><mat-label>Ordenar por</mat-label><mat-select [(ngModel)]="sort" (selectionChange)="changeFilter()"><mat-option value="UPDATED_DESC">Atualização recente</mat-option><mat-option value="DEADLINE_ASC">Prazo mais próximo</mat-option><mat-option value="ESTIMATED_VALUE_DESC">Maior valor estimado</mat-option><mat-option value="PROPOSED_VALUE_DESC">Maior valor pretendido</mat-option><mat-option value="TITLE_ASC">Título</mat-option></mat-select></mat-form-field>}
+    <button mat-stroked-button type="button" (click)="changeFilter()">Pesquisar</button>
+    <button mat-button type="button" role="switch" [attr.aria-checked]="includeArchived()" (click)="includeArchived.set(!includeArchived());changeFilter()">{{includeArchived()?'Ocultar arquivadas':'Incluir arquivadas'}}</button>
+  </div>
+
+  @if(loading()){<div class="loading" role="status"><mat-spinner diameter="25"></mat-spinner><span>Carregando oportunidades…</span></div>}
+  @if(board();as current){
+    <div class="stage-summary" aria-label="Quantidade por etapa">@for(column of current.columns;track column.stage){<span><strong>{{column.total}}</strong> {{stageLabel[column.stage]}}</span>}</div>
+    @if(current.truncated){<p class="hint" role="status">O quadro mostra as 500 oportunidades mais recentes do filtro. Use pesquisa e filtros para localizar outras.</p>}
+    @if(tableView()){
+      <div class="table-wrap"><table><thead><tr><th>Título</th><th>Etapa</th><th>Origem</th><th>Valor oficial/estimado</th><th>Valor pretendido</th><th>Responsável</th><th>Prazo</th><th>Ações</th></tr></thead>
+        <tbody>@for(column of current.columns;track column.stage){@for(item of column.items;track item.id){<tr [class.archived-row]="item.archived"><td><button class="link-button" type="button" (click)="open(item.id)">{{item.title}}</button>@if(item.simulated){<span class="simulated">Simulada</span>}</td><td>{{stageLabel[item.stage]}}</td><td>{{labelSource(item.source)}}</td><td>{{item.estimatedValue===null?'Não informado':(item.estimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}<small>{{item.estimatedValueSource==='OFFICIAL'?'PNCP':'Interno'}}</small></td><td>{{item.proposedValue===null?'Não informado':(item.proposedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</td><td>{{item.responsibleName||'—'}}</td><td>{{item.proposalDeadline?(item.proposalDeadline|date:'dd/MM/yyyy HH:mm'):'—'}}</td><td>@if(item.archived){<button mat-button type="button" (click)="restore(item)">Restaurar</button>}@else{<button mat-button type="button" (click)="open(item.id)">Detalhes</button>}</td></tr>}}</tbody>
+      </table></div>
+      <div class="pagination"><button mat-button type="button" [disabled]="page()===0" (click)="pageBy(-1)">Anterior</button><span>{{total()}} oportunidades · página {{page()+1}}</span><button mat-button type="button" [disabled]="(page()+1)*20>=total()" (click)="pageBy(1)">Próxima</button></div>
+    }@else{
+      <div class="kanban" cdkDropListGroup>
+        @for(column of current.columns;track column.stage){<section class="kanban-column" [attr.aria-label]="stageLabel[column.stage]">
+        <header><h2>{{stageLabel[column.stage]}}</h2><span>{{column.total}}</span>@if(columnValue(column.stage)!==null){<small>{{columnValue(column.stage)|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</small>}</header>
+          <div class="card-list" cdkDropList [cdkDropListData]="column.items" [cdkDropListConnectedTo]="stages" [id]="column.stage" [cdkDropListSortingDisabled]="false" (cdkDropListDropped)="drop($event,column.stage)" [attr.aria-label]="'Oportunidades: '+stageLabel[column.stage]">
+            @for(item of column.items;track item.id){<article class="opportunity-card" cdkDrag [cdkDragData]="item" [class.archived-card]="item.archived">
+              <div class="card-tags"><span class="priority" [class]="'priority '+item.priority.toLowerCase()">{{labelPriority(item.priority)}}</span><span class="source">{{labelSource(item.source)}}</span>@if(item.simulated){<span class="simulated">Simulada</span>}</div>
+              <button class="card-title" type="button" (click)="open(item.id)">{{item.title}}</button>
+              <p>{{item.contractingAuthority||'Órgão não informado'}}</p>
+              <div class="card-values"><span>Estimado <strong>{{item.estimatedValue===null?'—':(item.estimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong><small>{{item.estimatedValueSource==='OFFICIAL'?'Fonte PNCP':'Interno'}}</small></span><span>Pretendido <strong>{{item.proposedValue===null?'—':(item.proposedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong><small>Valor interno</small></span></div>
+              @if(item.proposalDeadline){<small class="deadline">Prazo {{item.proposalDeadline|date:'dd/MM/yyyy HH:mm'}}</small>}
+              @if(item.responsibleName){<small class="responsible">{{item.responsibleName}}</small>}
+              @if(item.labels.length){<div class="labels">@for(label of item.labels;track label){<span>{{label}}</span>}</div>}
+              <footer><button mat-button type="button" (click)="open(item.id)">Detalhes</button>@if(item.archived){<button mat-button type="button" (click)="restore(item)">Restaurar</button>}</footer>
+            </article>}@empty{<p class="column-empty">Nenhuma oportunidade</p>}
+          </div>
+        </section>}
+      </div>
+    }
+    @if(current.total===0&&!loading()){<div class="empty-state"><h2>Nenhuma oportunidade encontrada</h2><p>Crie um registro manual ou inicie uma oportunidade a partir de uma contratação PNCP, de um resultado de monitoramento ou de uma simulação.</p><button mat-flat-button type="button" (click)="beginCreate()">Nova oportunidade</button></div>}
+  }
+
+  @if(selected();as detail){<section class="detail-panel" aria-labelledby="detail-title">
+    <header><div><p class="eyebrow">{{labelSource(detail.summary.source)}}</p><h2 id="detail-title">{{detail.summary.title}}</h2><p>{{detail.summary.contractingAuthority||'Órgão não informado'}} · {{stageLabel[detail.summary.stage]}}</p></div><button mat-button type="button" (click)="router.navigateByUrl('/oportunidades')">Fechar</button></header>
+    @if(detail.summary.simulated){<p class="simulated-notice">Simulação interna. Não representa uma contratação real nem uma proposta enviada.</p>}
+    <button mat-stroked-button type="button" (click)="router.navigate(['/documentos'],{queryParams:{opportunityId:detail.summary.id}})">Checklist de habilitação</button>
+    @if(!detail.summary.archived){<button mat-flat-button type="button" (click)="router.navigate(['/propostas'],{queryParams:{opportunity:detail.summary.id}})">Criar proposta comercial</button>}
+    @if(detail.summary.stage==='WON'&&!detail.summary.archived){<button mat-flat-button type="button" (click)="router.navigate(['/contratos'],{queryParams:{opportunity:detail.summary.id}})">Registrar contrato informado</button><small>A oportunidade marcada como vencida não comprova contratação. A próxima tela solicita confirmação.</small>}
+    <div class="card-tags detail-tags"><span class="priority">{{labelPriority(detail.summary.priority)}}</span>@for(label of detail.summary.labels;track label){<span class="simulated">{{label}}</span>}</div>
+    <p>{{detail.description||'Sem descrição adicional.'}}</p>
+    @if(detail.notes){<p class="opportunity-notes"><strong>Observações internas:</strong> {{detail.notes}}</p>}
+    <div class="detail-values"><div><span>Valor estimado</span><strong>{{detail.summary.estimatedValue===null?'Não informado':(detail.summary.estimatedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong><small>{{detail.summary.estimatedValueSource==='OFFICIAL'?'Valor oficial publicado no PNCP':'Estimativa interna'}}</small></div><div><span>Valor pretendido</span><strong>{{detail.summary.proposedValue===null?'Não informado':(detail.summary.proposedValue|currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong><small>Registro interno de planejamento</small></div><div><span>Prazo de apresentação</span><strong>{{detail.summary.proposalDeadline?(detail.summary.proposalDeadline|date:'dd/MM/yyyy HH:mm'):'Não informado'}}</strong></div><div><span>Responsável</span><strong>{{detail.summary.responsibleName||'Sem responsável'}}</strong></div></div>
+    @if(detail.sourceProcurementId){<p class="origin-reference">Contratação PNCP {{detail.sourceControlNumber||detail.sourceProcurementId}}. @if(detail.sourceUrl){<a [href]="detail.sourceUrl" target="_blank" rel="noopener noreferrer">Abrir publicação oficial ↗</a>}</p>}
+    @if(detail.summary.archived){<button mat-flat-button type="button" (click)="restore(detail.summary)">Restaurar oportunidade</button>}@else{
+      <div class="detail-actions"><button mat-stroked-button type="button" (click)="edit(detail)">Editar</button><button mat-button type="button" (click)="archive(detail)">Arquivar</button>
+        <mat-form-field appearance="outline"><mat-label>Nova etapa</mat-label><mat-select [(ngModel)]="moveStage">@for(stage of stages;track stage){<mat-option [value]="stage">{{stageLabel[stage]}}</mat-option>}</mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Justificativa (obrigatória para reabrir, perder ou descartar)</mat-label><input matInput [(ngModel)]="moveReason" maxlength="500"></mat-form-field>
+        @if(detail.summary.stage==='WON'||detail.summary.stage==='LOST'||detail.summary.stage==='DISCARDED'){<button mat-flat-button type="button" [disabled]="!moveReason.trim()" (click)="reopenSelected()">Reabrir oportunidade</button>}
+        @else{<button mat-flat-button type="button" (click)="moveSelected()">Salvar etapa</button>}
+      </div>
+    }
+    <section class="timeline"><h3>Histórico</h3><form class="comment-form" (ngSubmit)="addComment()"><mat-form-field appearance="outline"><mat-label>Comentário interno</mat-label><input matInput name="comment" [(ngModel)]="comment" maxlength="2000" required></mat-form-field><button mat-flat-button type="submit" [disabled]="!comment.trim()">Adicionar comentário</button></form>
+      @for(event of history();track event.id){<article class="timeline-event"><span class="event-type">{{event.eventType==='STAGE_CHANGED'?'Mudança de etapa':event.eventType==='REOPENED'?'Reabertura':event.eventType==='COMMENTED'?'Comentário':event.eventType==='ARCHIVED'?'Arquivamento':event.eventType==='RESTORED'?'Restauração':event.eventType==='CREATED'?'Criação':'Alteração'}}</span><strong>{{event.actorName}}</strong><time>{{event.createdAt|date:'dd/MM/yyyy HH:mm'}}</time><pre>{{event.details|json}}</pre></article>}@empty{<p>Sem histórico registrado.</p>}
+    </section>
+  </section>}
+  }
+</section>

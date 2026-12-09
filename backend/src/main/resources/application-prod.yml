@@ -1,5 +1,44 @@
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_DEFAULT_USER}
+    password: ${RABBITMQ_DEFAULT_PASS}
+    virtual-host: ${RABBITMQ_DEFAULT_VHOST}
+  mail:
+    host: ${AUTH_SMTP_HOST}
+    port: ${AUTH_SMTP_PORT:587}
+    username: ${AUTH_SMTP_USER:}
+    password: ${AUTH_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+licitahub:
+  documents:
+    storage-path: ${LICITAHUB_DOCUMENT_STORAGE_PATH}
+    max-bytes: ${LICITAHUB_DOCUMENT_MAX_BYTES:10485760}
+    require-clean-scan: true
+    scanner:
+      enabled: ${LICITAHUB_DOCUMENT_SCANNER_ENABLED:true}
+      host: ${LICITAHUB_DOCUMENT_SCANNER_HOST:clamav}
+      port: ${LICITAHUB_DOCUMENT_SCANNER_PORT:3310}
+      connect-timeout: ${LICITAHUB_DOCUMENT_SCANNER_CONNECT_TIMEOUT:2000}
+      read-timeout: ${LICITAHUB_DOCUMENT_SCANNER_READ_TIMEOUT:15000}
+  demo:
+    enabled: ${DEMO_WORKSPACE_ENABLED:false}
+  auth:
+    outbox-encryption-key: ${AUTH_OUTBOX_ENCRYPTION_KEY}
+  notifications:
+    poll-interval: ${NOTIFICATION_POLL_INTERVAL:1000}
+    batch-size: ${NOTIFICATION_BATCH_SIZE:20}

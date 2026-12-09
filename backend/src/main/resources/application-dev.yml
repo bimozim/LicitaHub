@@ -2,9 +2,27 @@ spring:
   config:
     activate:
       on-profile: "!prod"
+  mail:
+    # Keep local development isolated from production SMTP credentials loaded from .env.
+    # Override these only when intentionally selecting a different development SMTP endpoint.
+    host: ${LICITAHUB_DEV_SMTP_HOST:127.0.0.1}
+    port: ${LICITAHUB_DEV_SMTP_PORT:1025}
+    username: ${LICITAHUB_DEV_SMTP_USER:}
+    password: ${LICITAHUB_DEV_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${LICITAHUB_DEV_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${LICITAHUB_DEV_SMTP_STARTTLS_ENABLE:false}
+      mail.smtp.starttls.required: ${LICITAHUB_DEV_SMTP_STARTTLS_REQUIRED:false}
+      mail.smtp.ssl.checkserveridentity: ${LICITAHUB_DEV_SMTP_SSL_CHECK_SERVER_IDENTITY:true}
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
   datasource:
     url: jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/${POSTGRES_DB:licitahub}?currentSchema=licitahub
     username: ${POSTGRES_USER:licitahub}
     password: ${POSTGRES_PASSWORD}
 server:
   address: 127.0.0.1
+licitahub:
+  demo:
+    enabled: ${DEMO_WORKSPACE_ENABLED:true}

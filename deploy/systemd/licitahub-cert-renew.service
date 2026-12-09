@@ -1,0 +1,15 @@
+[Unit]
+Description=Renew LicitaHub ACME certificates and reload Nginx
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/licitahub/production.env
+ExecStart=/opt/licitahub/deploy/scripts/renew-certificates.sh
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/licitahub/acme /run/docker.sock
+NoNewPrivileges=true

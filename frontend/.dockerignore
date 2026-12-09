@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+coverage
+.artifacts
+.env
+.env.*
+!.env.example
+*.log

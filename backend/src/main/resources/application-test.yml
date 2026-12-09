@@ -2,6 +2,30 @@ spring:
   config:
     activate:
       on-profile: "!prod"
+  mail:
+    host: 127.0.0.1
+    port: 1025
+    username: test-only
+    password: test-only
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+      mail.smtp.starttls.required: false
+      mail.smtp.ssl.checkserveridentity: true
+  rabbitmq:
+    dynamic: false
+    listener:
+      simple:
+        auto-startup: false
 management:
   server:
     port: -1
+licitahub:
+  agenda:
+    reminder-interval: 3600000
+  pncp:
+    sync:
+      enabled: false
+  auth:
+    recovery-hmac-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    outbox-encryption-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

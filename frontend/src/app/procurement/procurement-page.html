@@ -1,0 +1,111 @@
+<section class="procurement-page">
+  <header class="page-heading">
+    <div><p class="eyebrow">INTELIGÊNCIA COMERCIAL</p><h1>Licitações</h1>
+      <p class="intro">Consulte contratações públicas reais publicadas no PNCP.</p></div>
+    <app-field-help id="pncp-catalog-help" label="Sobre o catálogo de licitações" explanation="Os dados são publicados no PNCP. Confirme edital, prazos e condições no portal oficial. O LicitaHub não envia propostas." />
+  </header>
+
+  <form class="filters" (ngSubmit)="search(0)">
+    <mat-form-field appearance="outline"><mat-label>Modalidade</mat-label>
+      <mat-select name="modality" [(ngModel)]="modality">
+        @for (option of modalities; track option.id) { <mat-option [value]="option.id">{{option.name}}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Estado</mat-label>
+      <mat-select name="uf" [(ngModel)]="uf">
+        @for (state of states; track state) { <mat-option [value]="state">{{state || 'Todos os estados'}}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="search-field"><mat-label>Pesquisar objeto, órgão ou número PNCP</mat-label>
+      <input matInput name="searchText" [(ngModel)]="searchText" maxlength="180" autocomplete="off">
+    </mat-form-field>
+    <button mat-flat-button color="primary" type="submit" [disabled]="busy()">{{busy() ? 'Consultando…' : 'Pesquisar no PNCP'}}</button>
+  </form>
+
+  @if (syncStatus(); as sync) {
+    <section class="sync-status" aria-label="Estado da sincronização do catálogo">
+      <div class="sync-copy">
+        <strong>Sincronização do catálogo</strong>
+        <span>{{syncLabel(sync.state)}}</span>
+        <small>{{sync.catalogRecords | number}} registros persistidos para este filtro
+          @if (sync.importedRecords) { · {{sync.importedRecords | number}} processados na execução mais recente }
+          @if (sync.completedAt) { · última atualização {{sync.completedAt | date:'dd/MM/yyyy HH:mm'}} }
+        </small>
+        @if (sync.totalPages && sync.state !== 'COMPLETED') { <small>Página {{sync.nextPage}} de {{sync.totalPages}}</small> }
+      </div>
+      @if (sync.canRequestSync) {
+        <button mat-stroked-button type="button" [disabled]="syncRequestBusy()" (click)="requestSync()">Solicitar atualização</button>
+      }
+    </section>
+    @if (syncNotice()) { <p class="sync-notice" role="status">{{syncNotice()}}</p> }
+    @if (sync.state === 'RETRY_WAIT') { <p class="sync-warning" role="status">A origem está temporariamente indisponível. Os dados locais continuam disponíveis e a sincronização será retomada automaticamente.</p> }
+    @if (sync.state === 'FAILED') { <p class="sync-warning" role="alert">A última sincronização não foi concluída. Os dados locais foram preservados.</p> }
+  }
+
+  @if (error()) { <div class="error-message" role="alert">{{error()}}</div> }
+  @if (busy()) { <div class="loading" role="status">Consultando os dados públicos do PNCP…</div> }
+  @if (pageData(); as data) {
+    @if (data.stale) { <div class="loading" role="status">O PNCP não respondeu nesta atualização. Exibindo os registros previamente sincronizados, que podem estar desatualizados.</div> }
+    <div class="results-heading"><div><h2>Contratações encontradas</h2><p>{{data.total | number}} registros sincronizados para esta modalidade e estado.</p></div>
+      <span class="source-tag">DADOS PÚBLICOS · PNCP</span></div>
+    @if (data.items.length === 0) {
+      <div class="empty-state"><h3>Nenhuma contratação encontrada</h3><p>Tente outra modalidade, estado ou termo de pesquisa.</p></div>
+    } @else {
+      <div class="procurement-list">
+        @for (row of data.items; track row.id) {
+          <article class="procurement-card">
+            <div class="card-topline"><span class="modality">{{row.modality}}</span><span>{{row.status || 'Situação não informada'}}</span></div>
+            <h3>{{row.object}}</h3>
+            <div class="agency">{{row.organization || 'Órgão não informado'}} @if (row.municipality || row.uf) { <span>· {{row.municipality}}{{row.municipality && row.uf ? '/' : ''}}{{row.uf}}</span> }</div>
+            <dl class="procurement-meta">
+              <div><dt>Identificador PNCP</dt><dd>{{row.controlNumber}}</dd></div>
+              <div><dt>Publicação</dt><dd>{{row.publishedOn ? (row.publishedOn | date:'dd/MM/yyyy':'UTC') : 'Não informada'}}</dd></div>
+              <div><dt>Prazo de proposta</dt><dd>{{row.proposalCloseAt ? (row.proposalCloseAt | date:'dd/MM/yyyy HH:mm') : 'Não informado'}}</dd></div>
+              <div><dt>Valor estimado</dt><dd>{{row.estimatedTotal === null ? 'Não informado' : (row.estimatedTotal | currency:'BRL':'symbol':'1.2-4':'pt-BR')}}</dd></div>
+            </dl>
+            <div class="card-actions">
+              <button mat-stroked-button type="button" [disabled]="detailBusy()" (click)="open(row)">Ver detalhes</button>
+              @if (row.sourceUrl) { <a mat-button [href]="row.sourceUrl" target="_blank" rel="noopener noreferrer">Sistema de origem ↗</a> }
+            </div>
+          </article>
+        }
+      </div>
+      <nav class="pagination" aria-label="Paginação das contratações">
+        <button mat-stroked-button type="button" [disabled]="busy() || page === 0" (click)="search(page - 1)">Anterior</button>
+        <span>Página {{page + 1}} de {{pageCount()}}</span>
+        <button mat-stroked-button type="button" [disabled]="busy() || page + 1 >= pageCount()" (click)="search(page + 1)">Próxima</button>
+      </nav>
+    }
+  } @else if (!busy()) {
+    <div class="empty-state initial-state"><h2>Pesquise contratações públicas</h2><p>Escolha uma modalidade e consulte os dados diretamente da fonte oficial.</p></div>
+  }
+
+  @if (detailBusy()) { <div class="loading" role="status">Carregando itens e documentos públicos…</div> }
+  @if (selected(); as detail) {
+    <section class="detail-panel" aria-labelledby="detail-title">
+      <header><div><p class="eyebrow">DETALHES DA CONTRATAÇÃO</p><h2 id="detail-title">{{detail.procurement.purchaseNumber || detail.procurement.controlNumber}}</h2></div>
+        <button mat-icon-button type="button" aria-label="Fechar detalhes" (click)="selected.set(null)">×</button></header>
+      @if (detail.stale) { <div class="loading" role="status">Itens e documentos podem estar desatualizados porque o PNCP está temporariamente indisponível.</div> }
+      <p class="detail-object">{{detail.procurement.object}}</p>
+      @if (detail.supplementaryInfo) { <p>{{detail.supplementaryInfo}}</p> }
+      @if (detail.legalBasis) { <p><strong>Amparo legal informado:</strong> {{detail.legalBasis}}</p> }
+      <h3>Itens publicados pelo PNCP</h3>
+      @if (detail.items.length) {
+        <div class="table-scroll"><table><thead><tr><th>Item</th><th>Descrição</th><th>Quantidade</th><th>Valor unitário estimado</th><th>Total</th><th>Ação</th></tr></thead>
+          <tbody>@for (item of detail.items; track item.number) { <tr><td>{{item.number}}</td><td>{{item.description}}</td><td>{{item.quantity ?? '—'}} {{item.unit}}</td><td>{{item.budgetConfidential ? 'Orçamento sigiloso' : item.estimatedUnitValue === null ? 'Não informado' : (item.estimatedUnitValue | currency:'BRL':'symbol':'1.2-4':'pt-BR')}}</td><td>{{item.budgetConfidential ? 'Orçamento sigiloso' : item.totalValue === null ? 'Não informado' : (item.totalValue | currency:'BRL':'symbol':'1.2-4':'pt-BR')}}</td><td><button mat-button type="button" [disabled]="opportunityBusy()" (click)="createOpportunity('item-'+item.number)">Criar oportunidade</button></td></tr> }</tbody>
+        </table></div>
+      } @else { <p class="muted">A API não retornou itens para esta contratação.</p> }
+      <h3>Documentos públicos</h3>
+      @if (detail.documents.length) { <ul class="documents">@for (doc of detail.documents; track doc.sequence) { <li>
+        @if (doc.url) { <a [href]="doc.url" target="_blank" rel="noopener noreferrer">{{doc.title || doc.type || 'Documento publicado'}} ↗</a> } @else { <span>{{doc.title || doc.type || 'Documento publicado'}} (link indisponível)</span> }
+        @if (doc.publishedOn) { <small> · {{doc.publishedOn | date:'dd/MM/yyyy':'UTC'}}</small> }
+      </li> }</ul> } @else { <p class="muted">A API não retornou documentos públicos para esta contratação.</p> }
+      <div class="detail-actions"><a mat-stroked-button [href]="detail.officialPortalUrl" target="_blank" rel="noopener noreferrer">Consultar Portal Oficial PNCP ↗</a>
+        <button mat-stroked-button type="button" (click)="router.navigate(['/propostas'],{queryParams:{procurement:detail.procurement.id}})">Criar proposta comercial</button>
+        <button mat-stroked-button type="button" [disabled]="opportunityBusy()" (click)="createOpportunity()">{{opportunityBusy()?'Criando…':'Criar oportunidade'}}</button>
+        <button mat-flat-button color="primary" type="button" [disabled]="simulationBusy() || !workspace.activeWorkspace()" (click)="simulate()">Iniciar simulação neste espaço</button></div>
+      @if (simulationBusy()) { <p class="loading" role="status">Preparando simulação com dados públicos do PNCP…</p> }
+      <p class="notice">A simulação é privada e independente do cadastro público. Ela não envia proposta ao governo.</p>
+    </section>
+  }
+</section>

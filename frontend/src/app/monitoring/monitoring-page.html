@@ -1,0 +1,116 @@
+<section class="monitoring-page" aria-labelledby="monitoring-title">
+  <header class="page-heading">
+    <div><p class="eyebrow">INTELIGÊNCIA COMERCIAL</p><h1 id="monitoring-title">Monitoramento</h1>
+      <p class="subtitle">Encontre contratações do catálogo PNCP que combinam com os critérios do seu espaço de trabalho.</p></div>
+    <button mat-flat-button type="button" (click)="startCreate()">＋ Criar perfil</button>
+  </header>
+
+  <p class="disclaimer">A compatibilidade é uma indicação baseada nos dados disponíveis. Não representa habilitação jurídica, elegibilidade ou garantia de vitória.</p>
+  @if (notice()) { <p class="notice" role="status">{{notice()}}</p> }
+  @if (error()) { <p class="error-message" role="alert">{{error()}}</p> }
+  @if (loading()) { <div class="loading" role="status"><mat-spinner diameter="28"/><span>Carregando monitoramento…</span></div> }
+
+  @if (showForm()) {
+    <form class="profile-form" #profileForm="ngForm" (ngSubmit)="saveProfile()" aria-label="Perfil de monitoramento">
+      <div class="form-heading"><div><h2>{{editing() ? 'Editar perfil' : 'Novo perfil'}}</h2><p>Informe os sinais que ajudam a priorizar oportunidades.</p></div>
+        <button mat-button type="button" (click)="cancelForm()">Fechar</button></div>
+      <div class="form-grid">
+        <mat-form-field appearance="outline"><mat-label>Nome do perfil</mat-label><input matInput name="profileName" [(ngModel)]="draft.name" required maxlength="100" placeholder="Ex.: Equipamentos de TI"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Compatibilidade mínima</mat-label><input matInput type="number" name="minimumScore" [(ngModel)]="draft.minimumScore" min="0" max="100" required><span matTextSuffix>%</span></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Palavras obrigatórias (separadas por vírgula)</mat-label><textarea matInput name="required" [(ngModel)]="draft.required" rows="2" placeholder="computadores, notebooks"></textarea></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Palavras desejáveis</mat-label><textarea matInput name="desired" [(ngModel)]="draft.desired" rows="2" placeholder="informática, tecnologia"></textarea></mat-form-field>
+        <mat-form-field appearance="outline" class="wide"><mat-label>Palavras excludentes</mat-label><textarea matInput name="excluded" [(ngModel)]="draft.excluded" rows="2" placeholder="obra, locação"></textarea></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Estados (siglas)</mat-label><input matInput name="states" [(ngModel)]="draft.states" placeholder="MS, SP"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Municípios</mat-label><input matInput name="municipalities" [(ngModel)]="draft.municipalities" placeholder="Campo Grande"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Modalidades PNCP (1 a 13)</mat-label><input matInput name="modalities" [(ngModel)]="draft.modalities" placeholder="6, 8"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Órgãos</mat-label><input matInput name="agencies" [(ngModel)]="draft.agencies" placeholder="Nome ou trecho do órgão"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Valor mínimo estimado</mat-label><input matInput type="number" name="minimumValue" [(ngModel)]="draft.minimumValue" min="0"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Valor máximo estimado</mat-label><input matInput type="number" name="maximumValue" [(ngModel)]="draft.maximumValue" min="0"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Prazo de proposta em até (dias)</mat-label><input matInput type="number" name="deadline" [(ngModel)]="draft.deadlineWithinDays" min="1" max="90"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Segmentos empresariais</mat-label><input matInput name="segments" [(ngModel)]="draft.segments" placeholder="TI, mobiliário"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>CNAEs (7 dígitos)</mat-label><input matInput name="cnaes" [(ngModel)]="draft.cnaes" placeholder="6201500"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: palavras-chave</mat-label><input matInput type="number" name="weightKeywords" [(ngModel)]="draft.weights.keywords" min="0" max="100"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: localidade</mat-label><input matInput type="number" name="weightLocation" [(ngModel)]="draft.weights.location" min="0" max="100"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: modalidade</mat-label><input matInput type="number" name="weightModality" [(ngModel)]="draft.weights.modality" min="0" max="100"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: órgão</mat-label><input matInput type="number" name="weightAgency" [(ngModel)]="draft.weights.agency" min="0" max="100"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: valor</mat-label><input matInput type="number" name="weightValue" [(ngModel)]="draft.weights.value" min="0" max="100"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Peso: prazo</mat-label><input matInput type="number" name="weightDeadline" [(ngModel)]="draft.weights.deadline" min="0" max="100"></mat-form-field>
+      </div>
+      <div class="preferences"><mat-checkbox name="notifyInApp" [(ngModel)]="draft.notifyInApp">Notificações no LicitaHub</mat-checkbox>
+        <mat-checkbox name="notifyEmail" [(ngModel)]="draft.notifyEmail">Enviar notificações por e-mail ao responsável pelo perfil</mat-checkbox>
+        <mat-form-field appearance="outline"><mat-label>Frequência do e-mail</mat-label><mat-select name="notificationFrequency" [(ngModel)]="draft.notificationFrequency">
+          <mat-option value="IMMEDIATE">Imediata</mat-option><mat-option value="DAILY">Resumo diário</mat-option><mat-option value="WEEKLY">Resumo semanal</mat-option>
+        </mat-select></mat-form-field></div>
+      <p class="hint">Segmentos e CNAEs ficam registrados no perfil; o catálogo atual não fornece dados do fornecedor para compará-los e isso será indicado como informação indisponível.</p>
+      <footer class="form-actions"><button mat-button type="button" (click)="cancelForm()">Cancelar</button><button mat-flat-button type="submit" [disabled]="profileForm.invalid || saving()">{{saving() ? 'Salvando…' : 'Salvar perfil'}}</button></footer>
+    </form>
+  }
+
+  <section class="profiles-section" aria-labelledby="profiles-title">
+    <div class="section-heading"><div><h2 id="profiles-title">Seus perfis</h2><p>Perfis pertencem ao espaço de trabalho ativo.</p></div></div>
+    @if (!profiles().length && !loading()) {
+      <div class="empty-state"><h3>Comece criando um perfil</h3><p>Defina termos e filtros para encontrar contratações relevantes no catálogo público persistido.</p><button mat-stroked-button type="button" (click)="startCreate()">Criar primeiro perfil</button></div>
+    } @else {
+      <div class="profile-list">
+        @for (profile of profiles(); track profile.id) {
+          <article class="profile-card" [class.paused]="!profile.enabled">
+            <div class="profile-copy"><div class="profile-title"><h3>{{profile.name}}</h3><span class="profile-state">{{profile.enabled ? 'Ativo' : 'Pausado'}}</span></div>
+              <p>{{profile.criteria.requiredKeywords.join(', ') || 'Sem palavras obrigatórias'}}
+                @if (profile.criteria.states.length) { · {{profile.criteria.states.join(', ')}} }
+                · compatibilidade mínima {{profile.minimumScore}}%</p>
+              <small>Resultados reavaliados em segundo plano · criado em {{profile.createdAt | date:'dd/MM/yyyy'}}</small></div>
+            <div class="profile-actions"><button mat-button type="button" (click)="toggle(profile)">{{profile.enabled ? 'Pausar' : 'Ativar'}}</button>
+              <button mat-button type="button" (click)="startEdit(profile)">Editar</button><button mat-button type="button" (click)="duplicate(profile)">Duplicar</button>
+              <button mat-button type="button" class="delete-action" (click)="remove(profile)">Excluir</button></div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="matches-section" aria-labelledby="matches-title">
+    <div class="section-heading results-heading"><div><h2 id="matches-title">Contratações compatíveis</h2><p>Ordenadas pela pontuação calculada no backend.</p></div>
+      <mat-form-field appearance="outline" class="profile-filter"><mat-label>Filtrar por perfil</mat-label><mat-select [value]="selectedProfile()" (selectionChange)="filterProfile($event.value)">
+        <mat-option value="">Todos os perfis</mat-option>@for (profile of profiles(); track profile.id) {<mat-option [value]="profile.id">{{profile.name}}</mat-option>}
+      </mat-select></mat-form-field>
+      <mat-form-field appearance="outline" class="profile-filter"><mat-label>Estado</mat-label><mat-select [value]="selectedState()" (selectionChange)="filterState($event.value)">
+        <mat-option value="">Todos</mat-option><mat-option value="NEW">Novos</mat-option><mat-option value="FAVORITE">Favoritos</mat-option><mat-option value="DISMISSED">Descartados</mat-option>
+      </mat-select></mat-form-field></div>
+    @if (matchesLoading()) { <div class="loading" role="status"><mat-spinner diameter="24"/><span>Carregando correspondências…</span></div> }
+    @if (matchesError()) { <p class="error-message" role="alert">{{matchesError()}}</p> }
+    @if (!matchesError() && !matches()?.items?.length && !matchesLoading() && !loading()) {
+      <div class="empty-state"><h3>Nenhuma correspondência nesta página</h3><p>Os resultados dependem das contratações disponíveis no catálogo PNCP e dos critérios dos perfis ativos.</p></div>
+    } @else if (!matchesError() && matches()?.items?.length) {
+      <div class="match-list">
+        @for (match of matches()?.items ?? []; track match.id) {
+          <article class="match-card" [class.dismissed]="match.state==='DISMISSED'">
+            <div class="match-top"><span class="score" [attr.aria-label]="'Compatibilidade ' + match.score + ' por cento'">{{match.score}}<small>%</small></span>
+              <div class="match-heading"><small>{{match.profileName}} · {{match.procurement.modality || 'Modalidade não informada'}}</small><h3>{{match.procurement.object}}</h3>
+                <p>{{match.procurement.organization || 'Órgão não informado'}} · {{match.procurement.municipality || 'Município indisponível'}}{{match.procurement.uf ? ', '+match.procurement.uf : ''}}</p></div>
+              <span class="match-value">{{match.procurement.estimatedTotal == null ? 'Valor não informado' : (match.procurement.estimatedTotal | currency:'BRL':'symbol':'1.2-2')}}</span></div>
+            <div class="match-meta"><span>Controle PNCP: {{match.procurement.controlNumber}}</span><span>Prazo: {{match.procurement.proposalCloseAt ? (match.procurement.proposalCloseAt | date:'dd/MM/yyyy HH:mm') : 'Não informado'}}</span></div>
+            <div class="match-actions"><button mat-button type="button" (click)="toggleDetails(match.id)">{{expanded()===match.id ? 'Ocultar explicação' : 'Ver detalhes e pontuação'}}</button>
+              @if (match.procurement.sourceUrl) { <a mat-button [href]="match.procurement.sourceUrl" target="_blank" rel="noopener noreferrer">Abrir fonte oficial</a> }
+              <button mat-button type="button" (click)="setState(match,match.state==='FAVORITE'?'VIEWED':'FAVORITE')">{{match.state==='FAVORITE'?'Remover favorito':'Favoritar'}}</button>
+              <button mat-button type="button" (click)="createOpportunity(match)">Criar oportunidade</button>
+              <button mat-button type="button" (click)="setState(match,match.state==='DISMISSED'?'NEW':'DISMISSED')">{{match.state==='DISMISSED'?'Restaurar':'Descartar'}}</button></div>
+            @if (expanded()===match.id) { <div class="explanation"><h4>Como a pontuação foi formada</h4><p>Esta comparação é determinística e usa apenas os dados disponíveis. Critérios eliminatórios e dados ausentes são apresentados separadamente.</p>
+              <ul>@for (reason of match.reasons; track reason.criterion) {<li><strong>{{reason.criterion}} · {{labelOutcome(reason.outcome)}}</strong><span>{{reason.explanation}}</span></li>}</ul>
+              @if (!detailCache()[match.procurementId] && detailLoading()!==match.procurementId) { <button mat-button type="button" (click)="loadDetails(match.procurementId)">Consultar itens e documentos públicos</button> }
+              @if (detailLoading()===match.procurementId) { <p role="status">Carregando itens e documentos públicos…</p> }
+              @if (detailError()) { <p role="status">{{detailError()}}</p> }
+              @if (detailCache()[match.procurementId]; as detail) {
+                @if (detail.stale) { <p class="hint">O PNCP está indisponível; estes são os detalhes locais mais recentes.</p> }
+                @if (detail.supplementaryInfo) { <p><strong>Informações complementares:</strong> {{detail.supplementaryInfo}}</p> }
+                @if (detail.legalBasis) { <p><strong>Amparo legal informado:</strong> {{detail.legalBasis}}</p> }
+                @if (detail.items.length) { <h4>Itens publicados</h4><ul>@for(item of detail.items.slice(0,10);track item.number){<li><strong>{{item.description}}</strong><span>{{item.quantity ?? 'Quantidade não informada'}} {{item.unit ?? ''}} · {{item.budgetConfidential ? 'Orçamento sigiloso' : (item.estimatedUnitValue == null ? 'Valor não informado' : (item.estimatedUnitValue | currency:'BRL':'symbol':'1.2-2'))}}</span></li>}</ul> }
+                @if (detail.documents.length) { <h4>Documentos públicos</h4><ul>@for(document of detail.documents;track document.sequence){<li>@if(document.url){<a [href]="document.url" target="_blank" rel="noopener noreferrer">{{document.title || 'Documento oficial'}}</a>}@else{<span>{{document.title || 'Documento sem link disponível'}}</span>}</li>}</ul> }
+              }
+            </div> }
+          </article>
+        }
+      </div>
+      <div class="pagination"><button mat-button type="button" [disabled]="page===0" (click)="pageBy(-1)">Anterior</button><span>Página {{page+1}} de {{pageCount()}}</span><button mat-button type="button" [disabled]="!matches() || (page+1)*12>=matches()!.total" (click)="pageBy(1)">Próxima</button></div>
+    }
+  </section>
+</section>

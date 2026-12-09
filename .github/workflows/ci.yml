@@ -1,0 +1,132 @@
+name: LicitaHub CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licitahub-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Maven verification
+        working-directory: backend
+        run: ./mvnw -B -ntp clean verify
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.23.5
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run test:toolchain
+        working-directory: frontend
+      - run: npm test -- --watch=false
+        working-directory: frontend
+      - run: npm run build -- --configuration production
+        working-directory: frontend
+
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.23.5
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Audit complete frontend dependency tree
+        id: full
+        continue-on-error: true
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Audit production dependency tree
+        id: production
+        continue-on-error: true
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Fail for unresolved high or critical advisories
+        if: always()
+        env:
+          FULL_AUDIT: ${{ steps.full.outcome }}
+          PRODUCTION_AUDIT: ${{ steps.production.outcome }}
+        run: |
+          [[ "$FULL_AUDIT" == success && "$PRODUCTION_AUDIT" == success ]]
+
+  container-and-infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build application images for the runner architecture
+        run: |
+          docker buildx create --use --name licitahub-ci
+          docker buildx build --platform linux/amd64 --load -f backend/Dockerfile -t licitahub/backend:ci backend
+          docker buildx build --platform linux/amd64 --load -f frontend/Dockerfile -t licitahub/frontend:ci frontend
+          docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:ci .
+      - name: Audit source configuration and secrets
+        id: source_audit
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace:ro" aquasec/trivy:0.76.0 fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /workspace
+      - name: Audit application and production service images
+        id: image_audit
+        continue-on-error: true
+        run: |
+          failed=0
+          for image in licitahub/backend:ci licitahub/frontend:ci postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 licitahub/rabbitmq:ci clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd nginx/nginx-unprivileged:1.30.8-alpine3.24; do
+            if ! docker pull "$image"; then
+              failed=1
+              continue
+            fi
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.0 image --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
+          done
+          exit "$failed"
+      - name: Validate production Compose interpolation and syntax
+        run: deploy/scripts/validate-production-compose.sh
+      - name: Validate Nginx with a disposable certificate
+        run: deploy/scripts/validate-nginx-image.sh licitahub/frontend:ci
+      - name: Validate Terraform
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
+      - name: Fail if vulnerability audits found unresolved findings
+        if: always()
+        env:
+          SOURCE_AUDIT: ${{ steps.source_audit.outcome }}
+          IMAGE_AUDIT: ${{ steps.image_audit.outcome }}
+        run: |
+          [[ "$SOURCE_AUDIT" == success && "$IMAGE_AUDIT" == success ]]
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Scan checked out files for secrets
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact --no-banner --exit-code 1 /repo

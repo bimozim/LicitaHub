@@ -1,0 +1,428 @@
+<section class="sim">
+  @if (details.source === 'PNCP_PUBLIC') {
+    <aside class="info" role="status">Simulação iniciada com dados públicos do PNCP. Confirme os dados na fonte oficial; custos próprios e valores ofertados precisam ser informados. Nenhuma proposta será enviada ao governo.</aside>
+  }
+  <header class="heading">
+    <h1>Simular licitação</h1>
+    <app-field-help id="simulation-intro-help" label="Como funciona o simulador" explanation="Os resultados são estimativas para planejamento interno. Nenhuma proposta é enviada ao governo e isto não representa participação oficial." />
+  </header>
+  @if (error()) {
+    <p role="alert" class="error">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="success">{{ notice() }}</p>
+  }
+  @if (busy()) {
+    <p role="status">Carregando…</p>
+  }
+  @if (workspace.activeWorkspace(); as context) {
+    @if (!editing) {
+      <div class="choices">
+        <section class="panel choice">
+          <h2>Simulação fictícia</h2>
+          <p>
+            Comece do zero ou personalize um dos seis modelos ilustrativos. Nenhum documento é
+            necessário.
+          </p>
+          <button mat-flat-button [disabled]="busy() || !canWrite" (click)="start('FICTIONAL')">
+            Criar simulação fictícia
+          </button>
+        </section>
+        <section class="panel choice">
+          <h2>Simulação com minha empresa</h2>
+          @if (context.type === 'BUSINESS') {
+            <p>
+              Planeje custos, margens e requisitos usando o contexto de {{ context.name }} · CNPJ
+              {{ context.cnpj }}.
+            </p>
+            <button mat-flat-button [disabled]="busy() || !canWrite" (click)="start('COMPANY')">
+              Simular com {{ context.name }}
+            </button>
+          } @else {
+            <p>
+              Esta opção usa uma empresa real cadastrada. Selecione uma empresa da qual participa ou
+              cadastre uma quando desejar.
+            </p>
+            <a mat-stroked-button routerLink="/onboarding">Cadastrar ou acessar empresa</a>
+          }
+        </section>
+      </div>
+      @if (!canWrite) {
+        <p>Seu papel permite consultar as simulações deste espaço.</p>
+      }
+      <section class="panel">
+        <h2>Histórico · {{ context.name }}</h2>
+        <form class="filters" (ngSubmit)="list(0)">
+          <label
+            >Pesquisar pelo título<input
+              name="search"
+              [(ngModel)]="search"
+              maxlength="160"
+              type="search"
+          /></label>
+          <label
+            >Situação<select name="filter" [(ngModel)]="filter">
+              <option value="">Todas</option>
+              <option value="DRAFT">Rascunhos</option>
+              <option value="READY">Calculadas</option>
+              <option value="ARCHIVED">Arquivadas</option>
+            </select></label
+          >
+          <button mat-stroked-button [disabled]="busy()">Pesquisar</button>
+        </form>
+        @if (history().length) {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Título</th>
+                  <th>Contexto</th>
+                  <th>Situação</th>
+                  <th>Atualização</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of history(); track row.id) {
+                  <tr>
+                    <td>{{ row.title }}</td>
+                    <td>{{ row.mode === 'COMPANY' ? 'Empresa' : 'Fictícia' }}</td>
+                    <td>{{ statuses[row.status] }}</td>
+                    <td>{{ row.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                    <td>
+                      <button mat-button [disabled]="busy()" (click)="open(row)">Abrir</button>
+                      @if (canWrite) {
+                        <button mat-button [disabled]="busy()" (click)="duplicate(row)">
+                          Duplicar
+                        </button>
+                        @if (row.status !== 'ARCHIVED') {
+                          <button mat-button [disabled]="busy()" (click)="archive(row)">
+                            Arquivar
+                          </button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (!busy()) {
+          <p>Nenhuma simulação encontrada neste espaço com os filtros atuais.</p>
+        }
+        @if (total() > size || page > 0) {
+          <div class="toolbar">
+            <button mat-button [disabled]="busy() || page === 0" (click)="list(page - 1)">
+              Anterior</button
+            ><span>Página {{ page + 1 }} · {{ total() }} simulações</span
+            ><button
+              mat-button
+              [disabled]="busy() || (page + 1) * size >= total()"
+              (click)="list(page + 1)"
+            >
+              Próxima
+            </button>
+          </div>
+        }
+      </section>
+    } @else {
+      <div class="toolbar">
+        <button mat-button [disabled]="busy()" (click)="leave()">← Voltar ao histórico</button>
+        <span
+          >{{ mode === 'COMPANY' ? 'Planejamento empresarial' : 'Simulação fictícia' }} ·
+          {{ context.name }}</span
+        >
+      </div>
+      <nav class="steps" aria-label="Etapas da simulação">
+        @for (label of steps; track label) {
+          <button
+            type="button"
+            [attr.aria-current]="step() === $index ? 'step' : null"
+            [disabled]="busy()"
+            (click)="$index === 0 ? leave() : step.set($index)"
+          >
+            {{ $index + 1 }}. {{ label }}
+          </button>
+        }
+      </nav>
+      <section class="panel editor">
+        <h2>{{ steps[step()] }}</h2>
+        <fieldset [disabled]="busy() || readOnly" (input)="mark()" (change)="mark()">
+          @switch (step()) {
+            @case (1) {
+              @if (mode === 'FICTIONAL' && !readOnly) {
+                <div class="filters">
+                  <label
+                    >Modelo fictício<select [(ngModel)]="templateIndex">
+                      <option value="">Escolher modelo</option>
+                      @for (t of templates; track t.name) {
+                        <option [value]="$index">{{ t.name }}</option>
+                      }
+                    </select></label
+                  >
+                  <button
+                    mat-stroked-button
+                    [disabled]="templateIndex === ''"
+                    (click)="applyTemplate()"
+                  >
+                    Aplicar modelo
+                  </button>
+                </div>
+              }
+              <label>Título<input [(ngModel)]="title" required maxlength="160" /></label>
+              <label
+                >Modalidade simulada<input
+                  [(ngModel)]="details.procedure"
+                  maxlength="120"
+                  placeholder="Ex.: pregão simulado"
+              /></label>
+              <label
+                >Objeto<textarea [(ngModel)]="details.object" maxlength="1500"></textarea>
+              </label>
+              <label
+                >Requisitos e condições previstos<textarea
+                  [(ngModel)]="details.requirements"
+                  maxlength="1500"
+                ></textarea>
+              </label>
+              <label
+                >Observações<textarea [(ngModel)]="details.notes" maxlength="2500"></textarea>
+              </label>
+              <p>
+                Origem dos dados:
+                {{
+                  details.source === 'ILLUSTRATIVE_TEMPLATE'
+                    ? 'modelo fictício editável'
+                    : 'preenchimento manual'
+                }}.
+              </p>
+            }
+            @case (2) {
+              <div class="filters">
+                <label>Novo lote<input [(ngModel)]="lotName" maxlength="100" /></label
+                ><button
+                  mat-stroked-button
+                  [disabled]="!lotName.trim() || details.items.length >= 100"
+                  (click)="addLot()"
+                >
+                  Adicionar lote com item
+                </button>
+              </div>
+              <div class="filters">
+                <label
+                  >Lote para o próximo item<select [(ngModel)]="selectedLot">
+                    @for (lot of lots; track lot) {
+                      <option>{{ lot }}</option>
+                    }
+                  </select></label
+                >
+                <button
+                  mat-stroked-button
+                  [disabled]="details.items.length >= 100"
+                  (click)="addItem()"
+                >
+                  Adicionar item
+                </button>
+              </div>
+              @if (details.items.length) {
+                <div class="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Lote</th>
+                        <th>Descrição</th>
+                        <th>Quantidade</th>
+                        <th>Estimativa unitária (R$)</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of details.items; track item) {
+                        <tr>
+                          <td>
+                            <select aria-label="Lote do item" [(ngModel)]="item.lot">
+                              @for (lot of lots; track lot) {
+                                <option>{{ lot }}</option>
+                              }
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              aria-label="Descrição do item"
+                              required
+                              maxlength="160"
+                              [(ngModel)]="item.name"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              aria-label="Quantidade"
+                              type="number"
+                              min=".001"
+                              max="999999999999.9999"
+                              step=".0001"
+                              [(ngModel)]="item.quantity"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              aria-label="Valor estimado unitário"
+                              type="number"
+                              step=".01"
+                              min="0"
+                              max="99999999.99"
+                              [(ngModel)]="item.estimate"
+                            />
+                          </td>
+                          <td>
+                            <button mat-button (click)="remove($index, 'items')">Remover</button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p>Adicione o primeiro item para compor o lote.</p>
+              }
+            }
+            @case (3) {
+              @if (details.items.length) {
+                <div class="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Item e lote</th>
+                        <th>Custo unitário (R$)</th>
+                        <th>Preço ofertado unitário (R$)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of details.items; track item) {
+                        <tr>
+                          <th>{{ item.name }} · {{ item.lot }}</th>
+                          <td>
+                            <input
+                              aria-label="Custo unitário"
+                              type="number"
+                              min="0"
+                              max="99999999.99"
+                              step=".01"
+                              [(ngModel)]="item.unitCost"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              aria-label="Preço ofertado"
+                              type="number"
+                              min="0"
+                              max="99999999.99"
+                              step=".01"
+                              [(ngModel)]="item.offer"
+                            />
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <label
+                >Despesas adicionais totais (R$)<input
+                  type="number"
+                  step=".01"
+                  min="0"
+                  max="9999999999.99"
+                  [(ngModel)]="details.expenses"
+              /></label>
+              <label
+                >Tributos estimados sobre a receita (%)<input
+                  type="number"
+                  step=".01"
+                  min="0"
+                  max="99.99"
+                  [(ngModel)]="details.taxPercent"
+              /></label>
+            }
+            @case (4) {
+              <label
+                >Redução no preço total da sua proposta para comparação (%)<input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step=".01"
+                  [(ngModel)]="details.discountPercent"
+              /></label>
+              <p>
+                Seu preço base é a soma das ofertas dos itens. Adicione concorrentes fictícios para
+                comparar propostas totais.
+              </p>
+              @for (bid of details.competitors; track bid) {
+                <div class="filters">
+                  <label>Concorrente fictício<input maxlength="80" [(ngModel)]="bid.name" /></label>
+                  <label
+                    >Proposta total (R$)<input
+                      type="number"
+                      step=".01"
+                      min="0"
+                      max="999999999999.99"
+                      [(ngModel)]="bid.price"
+                  /></label>
+                  <button mat-button (click)="remove($index, 'competitors')">Remover</button>
+                </div>
+              }
+              <button
+                mat-stroked-button
+                [disabled]="details.competitors.length >= 30"
+                (click)="details.competitors.push({ name: '', price: 0 }); mark()"
+              >
+                Adicionar concorrente
+              </button>
+            }
+          }
+        </fieldset>
+        @if (step() === 5) {
+          @if (saved(); as row) {
+            <a mat-stroked-button [routerLink]="['/propostas']" [queryParams]="{simulation: row.summary.id}">Criar proposta a partir desta simulação</a>
+            <p>
+              {{ row.summary.title }} · {{ statuses[row.summary.status] }} ·
+              {{ row.details.items.length }} itens
+            </p>
+            @if (dirty()) {
+              <p>
+                Os valores abaixo correspondem à última versão salva. Calcule novamente para incluir
+                suas alterações.
+              </p>
+            }
+            <app-simulation-results
+              [result]="row.result"
+              [discount]="row.details.discountPercent"
+            />
+            <button mat-stroked-button type="button" [disabled]="busy()" (click)="createOpportunity()">Criar oportunidade simulada</button>
+          } @else {
+            <p>
+              Calcule a proposta para consultar receita, margem, preço de equilíbrio e
+              classificação.
+            </p>
+          }
+        }
+        <footer class="toolbar">
+          @if (!readOnly) {
+            <button mat-stroked-button [disabled]="busy()" (click)="save('DRAFT')">
+              Salvar rascunho
+            </button>
+          }
+          @if (step() < 5) {
+            <button mat-flat-button [disabled]="busy()" (click)="step.set(step() + 1)">
+              Avançar
+            </button>
+          } @else if (!readOnly) {
+            <button mat-flat-button [disabled]="busy()" (click)="save('READY')">
+              Calcular e salvar
+            </button>
+          }
+        </footer>
+      </section>
+    }
+  }
+</section>

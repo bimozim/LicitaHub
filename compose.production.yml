@@ -1,0 +1,227 @@
+name: ${COMPOSE_PROJECT_NAME:-licitahub-prod}
+
+services:
+  database:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/POSTGRES_PASSWORD
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets:
+      - source: database_password
+        target: POSTGRES_PASSWORD
+    volumes:
+      - production-postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-2g}
+    stop_grace_period: 1m
+
+  rabbitmq:
+    image: ${LICITAHUB_RABBITMQ_IMAGE:-licitahub/rabbitmq:4.4.1-alpine-patched}
+    build:
+      context: .
+      dockerfile: deploy/images/rabbitmq.Dockerfile
+    restart: unless-stopped
+    hostname: licitahub-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:?Set RABBITMQ_DEFAULT_VHOST}
+    entrypoint: ["/bin/sh", "/usr/local/bin/licitahub-bootstrap-rabbitmq.sh"]
+    command: ["rabbitmq-server"]
+    secrets:
+      - source: rabbitmq_password
+        target: rabbitmq_password
+    volumes:
+      - production-rabbitmq-data:/var/lib/rabbitmq
+      - ./deploy/rabbitmq/bootstrap-rabbitmq.sh:/usr/local/bin/licitahub-bootstrap-rabbitmq.sh:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    group_add: ["0"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 8s
+      retries: 8
+      start_period: 45s
+    mem_limit: ${RABBITMQ_MEMORY_LIMIT:-768m}
+    stop_grace_period: 1m
+
+  clamav:
+    image: clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_TCPAddr: 0.0.0.0
+      CLAMD_CONF_MaxFileSize: 20M
+      CLAMD_CONF_StreamMaxLength: 20M
+      FRESHCLAM_CHECKS: 12
+      CLAMD_STARTUP_TIMEOUT: 1800
+    volumes:
+      - production-clamav-signatures:/var/lib/clamav
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping=1 --no-summary /dev/null >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 8
+      start_period: 10m
+    mem_limit: ${CLAMAV_MEMORY_LIMIT:-4g}
+    stop_grace_period: 1m
+
+  backend:
+    image: ${LICITAHUB_BACKEND_IMAGE:?Set LICITAHUB_BACKEND_IMAGE}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/${POSTGRES_DB:?Set POSTGRES_DB}?currentSchema=licitahub
+      DATABASE_URL: jdbc:postgresql://database:5432/${POSTGRES_DB:?Set POSTGRES_DB}?currentSchema=licitahub
+      DATABASE_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:?Set RABBITMQ_DEFAULT_VHOST}
+      AUTH_SMTP_HOST: ${AUTH_SMTP_HOST:?Set AUTH_SMTP_HOST}
+      AUTH_SMTP_PORT: ${AUTH_SMTP_PORT:-587}
+      AUTH_SMTP_USER: ${AUTH_SMTP_USER:?Set AUTH_SMTP_USER}
+      AUTH_MAIL_FROM: ${AUTH_MAIL_FROM:?Set AUTH_MAIL_FROM}
+      AUTH_FRONTEND_ORIGIN: ${AUTH_FRONTEND_ORIGIN:-https://${LICITAHUB_DOMAIN:?Set LICITAHUB_DOMAIN}}
+      AUTH_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
+      AUTH_PUBLIC_KEY_FILE: /run/secrets/jwt-public.pem
+      LICITAHUB_DOCUMENT_STORAGE_PATH: /var/lib/licitahub/private-documents
+      LICITAHUB_DOCUMENT_MAX_BYTES: ${LICITAHUB_DOCUMENT_MAX_BYTES:-10485760}
+      LICITAHUB_DOCUMENT_SCANNER_ENABLED: ${LICITAHUB_DOCUMENT_SCANNER_ENABLED:-true}
+      LICITAHUB_DOCUMENT_SCANNER_HOST: clamav
+      LICITAHUB_DOCUMENT_SCANNER_PORT: 3310
+      LICITAHUB_DOCUMENT_SCANNER_CONNECT_TIMEOUT: ${LICITAHUB_DOCUMENT_SCANNER_CONNECT_TIMEOUT:-2000}
+      LICITAHUB_DOCUMENT_SCANNER_READ_TIMEOUT: ${LICITAHUB_DOCUMENT_SCANNER_READ_TIMEOUT:-15000}
+      DEMO_WORKSPACE_ENABLED: ${DEMO_WORKSPACE_ENABLED:-false}
+      PNCP_SYNC_ENABLED: ${PNCP_SYNC_ENABLED:-true}
+      PNCP_SYNC_CRON: ${PNCP_SYNC_CRON:-0 0 4 * * *}
+    secrets:
+      - source: database_password
+        target: DATABASE_PASSWORD
+      - source: rabbitmq_password
+        target: RABBITMQ_DEFAULT_PASS
+      - source: smtp_password
+        target: AUTH_SMTP_PASSWORD
+      - source: jwt_private_key
+        target: jwt-private.pem
+      - source: jwt_public_key
+        target: jwt-public.pem
+      - source: auth_recovery_hmac_key
+        target: AUTH_RECOVERY_HMAC_KEY
+      - source: auth_outbox_encryption_key
+        target: AUTH_OUTBOX_ENCRYPTION_KEY
+    volumes:
+      - production-documents:/var/lib/licitahub/private-documents
+    networks: [app, data, egress]
+    group_add: ["0"]
+    depends_on:
+      database: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      clamav: {condition: service_healthy}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8081/actuator/health >/dev/null"]
+      interval: 20s
+      timeout: 5s
+      retries: 8
+      start_period: 120s
+    mem_limit: ${BACKEND_MEMORY_LIMIT:-2g}
+    cpus: ${BACKEND_CPU_LIMIT:-1.5}
+    stop_grace_period: 30s
+
+  edge:
+    image: ${LICITAHUB_FRONTEND_IMAGE:?Set LICITAHUB_FRONTEND_IMAGE}
+    restart: unless-stopped
+    environment:
+      LICITAHUB_DOMAIN: ${LICITAHUB_DOMAIN:?Set LICITAHUB_DOMAIN}
+      NGINX_ENVSUBST_FILTER: ^LICITAHUB_
+    ports:
+      - "${EDGE_BIND_ADDRESS:-127.0.0.1}:${EDGE_HTTP_PORT:-80}:8080"
+      - "${EDGE_BIND_ADDRESS:-127.0.0.1}:${EDGE_HTTPS_PORT:-443}:8443"
+    volumes:
+      - ${ACME_CONFIG_DIR:?Set ACME_CONFIG_DIR}:/etc/letsencrypt:ro
+      - ${ACME_DATA_DIR:?Set ACME_DATA_DIR}/webroot:/var/www/certbot:ro
+    secrets:
+      - source: tls_private_key
+        target: tls_private_key
+    networks: [app, edge]
+    depends_on:
+      backend: {condition: service_healthy}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    group_add: ["0"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: ${NGINX_MEMORY_LIMIT:-256m}
+
+  acme-bootstrap:
+    image: nginx/nginx-unprivileged:1.30.8-alpine3.24
+    profiles: [tls-bootstrap]
+    ports:
+      - "80:8080"
+    volumes:
+      - ./frontend/deploy/nginx/bootstrap.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${ACME_DATA_DIR:?Set ACME_DATA_DIR}/webroot:/var/www/certbot:ro
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+secrets:
+  database_password:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/database_password
+  rabbitmq_password:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/rabbitmq_password
+  smtp_password:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/smtp_password
+  jwt_private_key:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/jwt-private.pem
+  jwt_public_key:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/jwt-public.pem
+  auth_recovery_hmac_key:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/auth_recovery_hmac_key
+  auth_outbox_encryption_key:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/auth_outbox_encryption_key
+  tls_private_key:
+    file: ${PRODUCTION_SECRET_DIR:?Set PRODUCTION_SECRET_DIR}/tls-private-key.pem
+
+volumes:
+  production-postgres-data:
+  production-rabbitmq-data:
+  production-documents:
+  production-clamav-signatures:
+
+networks:
+  app:
+    internal: true
+  data:
+    internal: true
+  edge:
+  egress:

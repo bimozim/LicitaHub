@@ -1,0 +1,169 @@
+<div class="identity-layout">
+  <aside class="identity-brand" aria-label="LicitaHub">
+    <span class="eyebrow">LICITAHUB / ACESSO</span>
+    <p class="brand-title">Contratações públicas.<br>Gestão em um só lugar.</p>
+    <p>Área de acesso à plataforma de gestão e monitoramento de licitações.</p>
+  </aside>
+  <section class="identity-form" aria-labelledby="auth-title">
+    <h2 id="auth-title">{{ copy[0] }}</h2>
+    <p>{{ copy[1] }}</p>
+    @if (notice()) { <p class="message success" role="status">{{ notice() }}</p> }
+    @if (success()) {
+      <p class="message success" role="status">{{ success() }}</p>
+      @if (mode === 'registration') {
+        @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+        <p class="message">Se não encontrar a mensagem, confira também a pasta de spam.</p>
+        <button mat-stroked-button type="button" [disabled]="busy() || verificationResendSeconds() > 0"
+          (click)="resendVerification()">
+          @if (busy()) { Solicitando… }
+          @else if (verificationResendSeconds() > 0) { Reenviar link em {{ verificationResendSeconds() }} s }
+          @else { Reenviar link de confirmação }
+        </button>
+      }
+      <a mat-stroked-button routerLink="/entrar">Acessar o login</a>
+    } @else if (requiresToken && !hasToken) {
+      <p class="message error" role="alert">Abra o link completo recebido por e-mail.</p>
+      <a mat-stroked-button [routerLink]="mode === 'verification' ? '/cadastro' : '/recuperar-senha'">
+        Solicitar novo link
+      </a>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy()">
+        @if (needsEmail) {
+          <mat-form-field appearance="outline">
+            <mat-label>E-mail</mat-label>
+            <input matInput type="email" autocomplete="email" formControlName="email" required>
+            <mat-error>Informe um endereço de e-mail válido.</mat-error>
+          </mat-form-field>
+        }
+        @if (needsCode) {
+          <mat-form-field appearance="outline">
+            <mat-label>Código de quatro dígitos</mat-label>
+            <input matInput type="text" inputmode="numeric" autocomplete="one-time-code"
+              maxlength="4" pattern="[0-9]{4}" formControlName="code" required>
+            <mat-hint>Você pode digitar ou colar os quatro números recebidos por e-mail.</mat-hint>
+            <mat-error>Informe os quatro dígitos do código.</mat-error>
+          </mat-form-field>
+        }
+        @if (needsPassword) {
+          <div class="login-password-field">
+            <mat-form-field appearance="outline">
+              <mat-label>Senha</mat-label>
+              <input matInput [type]="showPassword() ? 'text' : 'password'"
+                [attr.autocomplete]="mode === 'login' ? 'current-password' : 'new-password'"
+                [attr.aria-describedby]="mode === 'login' && error() ? 'login-auth-error' : null"
+                [attr.aria-invalid]="form.controls.password.invalid || (mode === 'login' && !!error())"
+                formControlName="password" required>
+              @if (mode !== 'login') { <mat-hint>{{ passwordLengthMessage }}</mat-hint> }
+              <button mat-button matSuffix type="button" [attr.aria-pressed]="showPassword()"
+                [attr.aria-label]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'"
+                (click)="showPassword.set(!showPassword())">
+                {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+              </button>
+              <mat-error>
+                @if (form.controls.password.hasError('minlength') || form.controls.password.hasError('maxlength')) {
+                  {{ passwordLengthMessage }}
+                } @else if (form.controls.password.hasError('pattern')) {
+                  A senha não pode conter apenas espaços em branco.
+                } @else { Informe sua senha. }
+              </mat-error>
+            </mat-form-field>
+            @if (mode === 'login' && error()) {
+              <p id="login-auth-error" class="field-error" role="alert" aria-live="polite">{{ error() }}</p>
+            }
+          </div>
+        }
+        @if (mode === 'registration') {
+          <mat-form-field appearance="outline">
+            <mat-label>Confirme a senha</mat-label>
+            <input matInput [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password"
+              formControlName="passwordConfirmation" required>
+            <button mat-button matSuffix type="button" [attr.aria-pressed]="showConfirmation()"
+              [attr.aria-label]="showConfirmation() ? 'Ocultar confirmação da senha' : 'Mostrar confirmação da senha'"
+              (click)="showConfirmation.set(!showConfirmation())">
+              {{ showConfirmation() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+            <mat-error>
+              @if (form.controls.passwordConfirmation.hasError('minlength') || form.controls.passwordConfirmation.hasError('maxlength')) {
+                {{ passwordLengthMessage }}
+              } @else if (form.controls.passwordConfirmation.hasError('passwordMismatch')) {
+                As senhas não coincidem.
+              } @else { Confirme sua senha. }
+            </mat-error>
+          </mat-form-field>
+        }
+        @if (mode === 'reset') {
+          <mat-form-field appearance="outline">
+            <mat-label>Confirme a nova senha</mat-label>
+            <input matInput [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password"
+              formControlName="passwordConfirmation" required>
+            <button mat-button matSuffix type="button" [attr.aria-pressed]="showConfirmation()"
+              [attr.aria-label]="showConfirmation() ? 'Ocultar confirmação da senha' : 'Mostrar confirmação da senha'"
+              (click)="showConfirmation.set(!showConfirmation())">
+              {{ showConfirmation() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+            <mat-error>
+              @if (form.controls.passwordConfirmation.hasError('passwordMismatch')) {
+                As senhas não coincidem.
+              } @else { {{ passwordLengthMessage }} }
+            </mat-error>
+          </mat-form-field>
+        }
+        @if (needsCurrentPassword) {
+          <mat-form-field appearance="outline">
+            <mat-label>Senha atual</mat-label>
+            <input matInput type="password" autocomplete="current-password" formControlName="currentPassword" required>
+            <mat-error>Informe sua senha atual.</mat-error>
+          </mat-form-field>
+        }
+        @if (needsNewPassword || (mode === 'verification' && claimMode())) {
+          <mat-form-field appearance="outline">
+            <mat-label>Nova senha</mat-label>
+            <input matInput type="password" autocomplete="new-password" formControlName="newPassword" required>
+            <mat-hint>{{ passwordLengthMessage }}</mat-hint>
+            <mat-error>
+              @if (form.controls.newPassword.hasError('pattern')) {
+                A senha não pode conter apenas espaços em branco.
+              } @else { {{ passwordLengthMessage }} }
+            </mat-error>
+          </mat-form-field>
+        }
+        @if (mode === 'verification' && claimMode()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Confirme a nova senha</mat-label>
+            <input matInput [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password"
+              formControlName="passwordConfirmation" required>
+            <mat-error>
+              @if (form.controls.passwordConfirmation.hasError('passwordMismatch')) {
+                As senhas não coincidem.
+              } @else { {{ passwordLengthMessage }} }
+            </mat-error>
+          </mat-form-field>
+        }
+        @if (mode === 'verification') {
+          <button mat-button type="button" (click)="useCredentialClaim(!claimMode())">
+            {{ claimMode() ? 'Voltar à confirmação normal' : 'Abrir em outro dispositivo ou definir senha' }}
+          </button>
+        }
+        @if (error() && mode !== 'login') { <p class="message error" role="alert">{{ error() }}</p> }
+        <button mat-flat-button type="submit" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : mode === 'login' ? 'Entrar' : mode === 'registration' ? 'Criar conta' : mode === 'resetCode' ? 'Validar código' : mode === 'reset' ? 'Redefinir senha' : 'Continuar' }}
+        </button>
+      </form>
+      @if (mode === 'resetCode') {
+        <button mat-button type="button" [disabled]="busy() || resendSeconds() > 0"
+          (click)="resendRecoveryCode()">
+          @if (resendSeconds() > 0) { Reenviar código em {{ resendSeconds() }} s }
+          @else { Reenviar código }
+        </button>
+      }
+      <nav aria-label="Opções de acesso">
+        @if (mode === 'login') {
+          <a routerLink="/recuperar-senha">Esqueci minha senha</a>
+          <a routerLink="/cadastro">Criar conta</a>
+        } @else {
+          <a routerLink="/entrar">Voltar para o login</a>
+        }
+      </nav>
+    }
+  </section>
+</div>

@@ -1,0 +1,143 @@
+name: LicitaHub gated production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Unique, immutable release label for the two multi-architecture images
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release:
+    if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Maven tests and packaged-jar integration
+        working-directory: backend
+        run: ./mvnw -B -ntp clean verify
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.23.5
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend tests and production build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run test:toolchain
+          npm test -- --watch=false
+          npm run build -- --configuration production
+      - name: Audit full and production npm dependency trees
+        working-directory: frontend
+        run: |
+          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=high
+      - name: Scan candidate source for secrets
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact --no-banner --exit-code 1 /repo
+      - name: Build validation images
+        run: |
+          docker buildx create --use --name licitahub-release-validation
+          docker buildx build --platform linux/amd64 --load -f backend/Dockerfile -t licitahub/backend:release-validation backend
+          docker buildx build --platform linux/amd64 --load -f frontend/Dockerfile -t licitahub/frontend:release-validation frontend
+          docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:release-validation .
+      - name: Audit source and release images
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace:ro" aquasec/trivy:0.76.0 fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /workspace
+          for image in licitahub/backend:release-validation licitahub/frontend:release-validation licitahub/rabbitmq:release-validation postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd nginx/nginx-unprivileged:1.30.8-alpine3.24; do
+            docker pull "$image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.0 image --severity HIGH,CRITICAL --exit-code 1 "$image"
+          done
+      - name: Validate production Compose and Nginx
+        run: |
+          deploy/scripts/validate-production-compose.sh
+          deploy/scripts/validate-nginx-image.sh licitahub/frontend:release-validation
+      - name: Validate Terraform
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
+
+  publish-and-deploy:
+    if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
+    needs: verify-release
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate release label
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]{1,80}$ ]] || { echo "Invalid release label" >&2; exit 2; }
+      - name: Normalize image namespace
+        id: image_namespace
+        env:
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: echo "owner=${REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@68827325e0b33c7199eb31dd4e31fbe9023e06e3 # v3
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: backend
+        uses: docker/build-push-action@ca052bb54ab07994d31da066622c4b7dcafc81d8 # v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ steps.image_namespace.outputs.owner }}/licitahub-backend:${{ inputs.image_tag }}
+      - id: frontend
+        uses: docker/build-push-action@ca052bb54ab07994d31da066622c4b7dcafc81d8 # v6
+        with:
+          context: frontend
+          file: frontend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ steps.image_namespace.outputs.owner }}/licitahub-frontend:${{ inputs.image_tag }}
+      - name: Verify image digests before remote deployment
+        env:
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
+        run: |
+          [[ "$BACKEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$FRONTEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+      - name: Prepare pinned SSH identity
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.OCI_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.OCI_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ -n "$DEPLOY_SSH_KEY" && -n "$DEPLOY_KNOWN_HOSTS" ]]
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/licitahub_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 0600 "$HOME/.ssh/licitahub_deploy" "$HOME/.ssh/known_hosts"
+      - name: Deploy the exact image digests
+        env:
+          DEPLOY_HOST: ${{ secrets.OCI_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.OCI_DEPLOY_USER }}
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
+        run: |
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ && "$DEPLOY_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]
+          ssh -i "$HOME/.ssh/licitahub_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n /opt/licitahub/deploy/scripts/deploy-release.sh '$BACKEND_DIGEST' '$FRONTEND_DIGEST'"

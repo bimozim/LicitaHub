@@ -1,6 +1,50 @@
 @use '@angular/material' as mat;
 
 html {
+  --lh-primary: #005cbb;
+  --lh-primary-strong: #004a97;
+  --lh-accent: #126e70;
+  --lh-page: #f4f7f9;
+  --lh-nav: #ffffff;
+  --lh-surface: #ffffff;
+  --lh-surface-soft: #f5f8fa;
+  --lh-surface-raised: #ffffff;
+  --lh-text: #173149;
+  --lh-muted: #617582;
+  --lh-border: #dfe7eb;
+  --lh-success: #17653e;
+  --lh-warning: #795311;
+  --lh-error: #9b2c24;
+  --lh-success-surface: #e7f5ee;
+  --lh-warning-surface: #fff4df;
+  --lh-error-surface: #fff0ef;
+  --lh-info-surface: #f4f8fd;
+  --lh-focus: #005cbb;
+  --lh-s: var(--lh-surface);
+  --lh-soft: var(--lh-surface-soft);
+  --lh-raised: var(--lh-surface-raised);
+  --lh-t: var(--lh-text);
+  --lh-m: var(--lh-muted);
+  --lh-b: var(--lh-border);
+  --lh-p: var(--lh-primary);
+  --lh-ps: var(--lh-primary-strong);
+  --lh-a: var(--lh-accent);
+  --lh-ok: var(--lh-success);
+  --lh-warn: var(--lh-warning);
+  --lh-err: var(--lh-error);
+  --lh-ok-bg: var(--lh-success-surface);
+  --lh-warn-bg: var(--lh-warning-surface);
+  --lh-err-bg: var(--lh-error-surface);
+  --lh-info-bg: var(--lh-info-surface);
+  --lh-radius-sm: 8px;
+  --lh-radius-md: 12px;
+  --lh-radius-lg: 16px;
+  --lh-space-1: 4px;
+  --lh-space-2: 8px;
+  --lh-space-3: 12px;
+  --lh-space-4: 16px;
+  --lh-space-6: 24px;
+  --lh-space-8: 32px;
   @include mat.theme((
     color: mat.$azure-palette,
     typography: system-ui,
@@ -9,9 +53,323 @@ html {
   color-scheme: light;
 }
 
+html[data-theme-mode='dark'],
+html[data-theme-mode='system'][data-system-dark='true'] {
+  color-scheme: dark;
+  --lh-primary: #60a5fa;
+  --lh-primary-strong: #93c5fd;
+  --lh-accent: #5eead4;
+  --lh-page: #0f172a;
+  --lh-nav: #111827;
+  --lh-surface: #1e293b;
+  --lh-surface-soft: #243247;
+  --lh-surface-raised: #27364c;
+  --lh-text: #f1f5f9;
+  --lh-muted: #aab8ca;
+  --lh-border: #3b4b63;
+  --lh-success: #86efac;
+  --lh-warning: #fcd34d;
+  --lh-error: #fda4af;
+  --lh-success-surface: #173b32;
+  --lh-warning-surface: #42351e;
+  --lh-error-surface: #452832;
+  --lh-info-surface: #1a3553;
+  --lh-focus: #93c5fd;
+  --mat-sys-primary: #60a5fa;
+  --mat-sys-on-primary: #0f172a;
+  --mat-sys-primary-container: #1d3a5b;
+  --mat-sys-on-primary-container: #dbeafe;
+  --mat-sys-secondary: #5eead4;
+  --mat-sys-on-secondary: #0f172a;
+  --mat-sys-tertiary: #fcd34d;
+  --mat-sys-on-tertiary: #1f2937;
+  --mat-sys-error: #fda4af;
+  --mat-sys-on-error: #450a0a;
+  --mat-sys-error-container: #452832;
+  --mat-sys-on-error-container: #ffe4e6;
+  --mat-sys-surface: #1e293b;
+  --mat-sys-on-surface: #f1f5f9;
+  --mat-sys-on-surface-variant: #cbd5e1;
+  --mat-sys-surface-container: #1e293b;
+  --mat-sys-surface-container-high: #27364c;
+  --mat-sys-surface-container-highest: #334155;
+  --mat-sys-surface-container-low: #172338;
+  --mat-sys-surface-container-lowest: #0f172a;
+  --mat-sys-surface-dim: #0f172a;
+  --mat-sys-background: #0f172a;
+  --mat-sys-on-background: #f1f5f9;
+  --mat-sys-outline: #94a3b8;
+  --mat-sys-outline-variant: #334155;
+  --mat-sys-scrim: #000000;
+  --mat-sys-shadow: #000000;
+}
+
+html[data-theme-mode='system'] { color-scheme: light dark; }
+
 body {
   margin: 0;
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  min-width: 320px;
+  background-color: var(--lh-page);
+  color: var(--lh-text);
   font-family: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 3px solid var(--lh-focus); outline-offset: 2px; }
+
+.side-nav .mat-drawer-inner-container { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+app-settings-page .settings-page .theme-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+
+/* The application root owns the theme tokens so routed pages and CDK overlays share them. */
+html[data-theme-mode='dark'] :is(body, .shell-container, .content-area),
+html[data-theme-mode='system'][data-system-dark='true'] :is(body, .shell-container, .content-area) {
+  background-color: var(--lh-page);
+  color: var(--lh-text);
+}
+
+html[data-theme-mode='dark'] .side-nav,
+html[data-theme-mode='system'][data-system-dark='true'] .side-nav {
+  background-color: var(--lh-nav);
+  color: var(--lh-text);
+}
+html[data-theme-mode='dark'] .topbar,
+html[data-theme-mode='system'][data-system-dark='true'] .topbar {
+  background-color: var(--lh-surface);
+  color: var(--lh-text);
+}
+
+html[data-theme-mode='dark'] :is(.settings-section, .panel, .metric, .result, .reports,
+  .dashboard .company-context, .company-context, .financial-section, .attention,
+  .task-section, .task-dialog, .contract-form, .contract-detail, .document-form,
+  .detail-panel, .checklist-card, .company-form, .card, .table-wrap, .unavailable,
+  .sync-status, .procurement-card, .sim .choice, .sim .result-card, .profile-form,
+  .profile-card, .match-card, .proposal-form, .detail, .identity-form, .identity-layout),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.settings-section, .panel,
+  .metric, .result, .reports, .dashboard .company-context, .company-context,
+  .financial-section, .attention, .task-section, .task-dialog, .contract-form,
+  .contract-detail, .document-form, .detail-panel, .checklist-card, .company-form,
+  .card, .table-wrap, .unavailable, .sync-status, .procurement-card, .sim .choice,
+  .sim .result-card, .profile-form, .profile-card, .match-card, .proposal-form,
+  .detail, .identity-form, .identity-layout) {
+  background-color: var(--lh-surface);
+  color: var(--lh-text);
+  border-color: var(--lh-border);
+  box-shadow: none;
+}
+
+html[data-theme-mode='dark'] :is(.filters, .filters-panel, .period, .items-editor,
+  .document-picker, .versions, .doc-alerts, .inline-form, .explanation, .empty-state,
+  .empty, .restricted, .disclaimer, .info-panel, .sync-warning, .simulated-notice),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.filters, .filters-panel,
+  .period, .items-editor, .document-picker, .versions, .doc-alerts, .inline-form,
+  .explanation, .empty-state, .empty, .restricted, .disclaimer, .info-panel,
+  .sync-warning, .simulated-notice) {
+  background-color: var(--lh-surface-soft);
+  color: var(--lh-muted);
+  border-color: var(--lh-border);
+}
+
+html[data-theme-mode='dark'] :is(h1,h2,h3,h4,h5,h6,strong,th,label,dt,.brand,
+  .topbar-context,.nav-item,.settings-gear,.section-title,.page-heading),
+html[data-theme-mode='system'][data-system-dark='true'] :is(h1,h2,h3,h4,h5,h6,
+  strong,th,label,dt,.brand,.topbar-context,.nav-item,.settings-gear,.section-title,
+  .page-heading) { color: var(--lh-text); }
+
+html[data-theme-mode='dark'] :is(p,small,dd,td,.muted,.intro,.eyebrow,.description,
+  .hint,.subtitle,.section-heading p,.count,.pagination,.origin-reference),
+html[data-theme-mode='system'][data-system-dark='true'] :is(p,small,dd,td,.muted,
+  .intro,.eyebrow,.description,.hint,.subtitle,.section-heading p,.count,.pagination,
+  .origin-reference) { color: var(--lh-muted); }
+
+html[data-theme-mode='dark'] :is(input,textarea,select,.mat-mdc-input-element,
+  .mat-mdc-select-value,.mat-mdc-select-arrow),
+html[data-theme-mode='system'][data-system-dark='true'] :is(input,textarea,select,
+  .mat-mdc-input-element,.mat-mdc-select-value,.mat-mdc-select-arrow) {
+  color: var(--lh-text);
+  caret-color: var(--lh-primary);
+}
+
+html[data-theme-mode='dark'] :is(.nav-item:hover, .settings-gear:hover,
+  .settings-gear.active, .metric:hover, .theme-option:hover),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.nav-item:hover,
+  .settings-gear:hover,.settings-gear.active,.metric:hover,.theme-option:hover) {
+  background-color: var(--lh-surface-raised);
+  color: var(--lh-text);
+}
+
+html[data-theme-mode='dark'] :is(.nav-item.active, .theme-option.selected),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.nav-item.active,
+  .theme-option.selected) {
+  background-color: color-mix(in srgb, var(--lh-primary) 20%, var(--lh-nav));
+  color: var(--lh-primary-strong);
+  border-color: var(--lh-primary);
+}
+
+html[data-theme-mode='dark'] :is(.notice, .success, .validity:not(.expired):not(.expiring_soon):not(.no_expiry)),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.notice, .success,
+  .validity:not(.expired):not(.expiring_soon):not(.no_expiry)) {
+  background-color: var(--lh-success-surface);
+  color: var(--lh-success);
+}
+html[data-theme-mode='dark'] :is(.error,.error-message,.logout-error),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.error,.error-message,.logout-error) {
+  background-color: var(--lh-error-surface);
+  color: var(--lh-error);
+}
+html[data-theme-mode='dark'] :is(.warning,.scan-warning,.sync-warning,.validity.expiring_soon),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.warning,.scan-warning,
+  .sync-warning,.validity.expiring_soon) {
+  background-color: var(--lh-warning-surface);
+  color: var(--lh-warning);
+}
+html[data-theme-mode='dark'] :is(.simulated,.simulated-badge,.demo-badge),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.simulated,.simulated-badge,.demo-badge) {
+  background-color: var(--lh-warning-surface);
+  color: var(--lh-warning);
+}
+
+html[data-theme-mode='dark'] :is(table, th, td, .detail-values > div, .record-row,
+  .distribution, .monthly-table > div, .timeline-event, .history article, .version-row),
+html[data-theme-mode='system'][data-system-dark='true'] :is(table, th, td,
+  .detail-values > div,.record-row,.distribution,.monthly-table > div,
+  .timeline-event,.history article,.version-row) { border-color: var(--lh-border); }
+html[data-theme-mode='dark'] :is(th, .table-wrap thead, .bar),
+html[data-theme-mode='system'][data-system-dark='true'] :is(th,.table-wrap thead,.bar) {
+  background-color: var(--lh-surface-raised);
+  color: var(--lh-text);
+}
+
+/* Material components rendered outside the app shell still inherit dark tokens. */
+html[data-theme-mode='dark'] .cdk-overlay-container,
+html[data-theme-mode='system'][data-system-dark='true'] .cdk-overlay-container { color-scheme: dark; }
+html[data-theme-mode='dark'] :is(.mat-mdc-menu-panel,.mat-mdc-select-panel,
+  .mat-mdc-autocomplete-panel,.mat-mdc-dialog-container,.mat-datepicker-content,
+  .mat-mdc-snack-bar-container,.mat-mdc-tooltip),
+html[data-theme-mode='system'][data-system-dark='true'] :is(.mat-mdc-menu-panel,
+  .mat-mdc-select-panel,.mat-mdc-autocomplete-panel,.mat-mdc-dialog-container,
+  .mat-datepicker-content,.mat-mdc-snack-bar-container,.mat-mdc-tooltip) {
+  color-scheme: dark;
+  background-color: var(--lh-surface-raised);
+  color: var(--lh-text);
+  border-color: var(--lh-border);
+}
+html[data-theme-mode='dark'] .mat-mdc-option,
+html[data-theme-mode='system'][data-system-dark='true'] .mat-mdc-option { color: var(--lh-text); }
+html[data-theme-mode='dark'] .mat-mdc-option:hover,
+html[data-theme-mode='system'][data-system-dark='true'] .mat-mdc-option:hover { background: var(--lh-surface-soft); }
+
+.mat-mdc-tooltip.sidebar-tooltip {
+  --mdc-plain-tooltip-container-color: var(--lh-raised);
+  --mdc-plain-tooltip-supporting-text-color: var(--lh-text);
+}
+.mat-mdc-tooltip.sidebar-tooltip .mdc-tooltip__surface {
+  position: relative;
+  overflow: visible;
+  max-width: 220px;
+  padding: 6px 9px;
+  border: 1px solid var(--lh-b);
+  border-radius: 6px;
+  background: var(--lh-raised);
+  color: var(--lh-text);
+  box-shadow: 0 3px 8px rgb(15 23 42 / 16%);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.mat-mdc-tooltip.sidebar-tooltip .mdc-tooltip__surface::before {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-bottom: 1px solid var(--lh-b);
+  border-left: 1px solid var(--lh-b);
+  background: var(--lh-raised);
+  content: '';
+  transform: rotate(45deg);
+}
+
+/* The Kanban uses component-scoped legacy colors; keep its theme mapping centralized. */
+html:is([data-theme-mode='dark'], [data-theme-mode='system'][data-system-dark='true']) app-shell .content-area app-opportunities-page .opportunities-page :is(.opportunity-form,.stage-summary span,.opportunity-card,.table-wrap,.detail-panel,.detail-values>div) {
+  background-color: var(--lh-surface);
+  color: var(--lh-text);
+  border-color: var(--lh-border);
+  box-shadow: none;
+}
+html:is([data-theme-mode='dark'], [data-theme-mode='system'][data-system-dark='true']) app-shell .content-area app-opportunities-page .opportunities-page :is(.kanban-column,.empty-state,.simulated-notice,.opportunity-notes,.timeline-event pre,.priority,.labels span,.opportunity-card.archived-card) {
+  background-color: var(--lh-surface-soft);
+  color: var(--lh-muted);
+  border-color: var(--lh-border);
+}
+html:is([data-theme-mode='dark'], [data-theme-mode='system'][data-system-dark='true']) app-shell .content-area app-opportunities-page .opportunities-page :is(h1,h2,h3,strong,td,.card-title,.link-button,.timeline-event strong,.detail-values strong,.kanban-column>header span) {
+  color: var(--lh-text);
+}
+html:is([data-theme-mode='dark'], [data-theme-mode='system'][data-system-dark='true']) app-shell .content-area app-opportunities-page .opportunities-page :is(p,small,.eyebrow,.pagination,.deadline,.responsible,.origin-reference,.detail-values span,.detail-values small,.column-empty,.timeline-event) {
+  color: var(--lh-muted);
+}
+html:is([data-theme-mode='dark'], [data-theme-mode='system'][data-system-dark='true']) app-shell .content-area app-opportunities-page .opportunities-page :is(th,.view-toggle button[aria-pressed='true']) {
+  background-color: var(--lh-surface-raised);
+  color: var(--lh-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Shared responsive rules for the Material toolbar's generated label elements. */
+app-shell .company-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+app-shell .shell-container .company-button > span[aria-hidden='true'] { flex: 0 0 auto; }
+@media (min-width: 761px) and (max-width: 960px) {
+  app-shell .shell-container .topbar { gap: 4px; padding-inline: 12px; }
+  app-shell .shell-container .menu-toggle { margin-right: 0; }
+  app-shell .shell-container .topbar-context { flex: 0 1 110px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .toolbar-spacer { min-width: 8px; }
+  app-shell .shell-container .company-button { flex: 0 1 130px; min-width: 0; max-width: 130px; overflow: hidden; padding-inline: 4px; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .company-button .mdc-button__label { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; overflow: hidden; }
+  app-shell .shell-container .profile-button .mdc-button__label { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .profile-button { flex: 0 1 88px; min-width: 0; max-width: 88px; padding-inline: 4px; }
+}
+
+/* CRM de oportunidades: extensão visual localizada, mantida fora do limite CSS do componente. */
+.opportunities-page .crm-tabs{display:flex;gap:4px;margin:20px 0 14px;border-bottom:1px solid var(--lh-b)}
+.opportunities-page .crm-tabs button{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--lh-m);font:inherit;cursor:pointer}
+.opportunities-page .crm-tabs button.active{border-color:var(--lh-p);color:var(--lh-p);font-weight:700}
+.opportunities-page .crm-indicators{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:14px 0 20px}
+.opportunities-page .crm-indicators article,.opportunities-page .analytics-card,.opportunities-page .report-builder{min-width:0;padding:13px;border:1px solid var(--lh-b);border-radius:11px;background:var(--lh-s)}
+.opportunities-page .crm-indicators article{display:grid;align-content:start;gap:5px}
+.opportunities-page .crm-indicators span,.opportunities-page .crm-indicators small,.opportunities-page .metrics-heading p,.opportunities-page .analytics-card>p,.opportunities-page .report-heading p{color:var(--lh-m);font-size:11px;line-height:1.4}
+.opportunities-page .crm-indicators strong{color:var(--lh-t);font-size:clamp(17px,1.5vw,22px);overflow-wrap:anywhere}
+.opportunities-page .metrics-panel{padding-top:4px}.opportunities-page .metrics-heading,.opportunities-page .report-heading,.opportunities-page .analytics-card-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.opportunities-page .metrics-heading h2,.opportunities-page .report-heading h3,.opportunities-page .analytics-card h3{margin:0;color:var(--lh-t);font-size:17px}
+.opportunities-page .metrics-heading mat-form-field,.opportunities-page .report-heading mat-form-field{width:220px}
+.opportunities-page .date-filters,.opportunities-page .report-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:10px 0}
+.opportunities-page .date-filters mat-form-field{width:180px}.opportunities-page .analytics-grid{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(360px,1.5fr);gap:12px}
+.opportunities-page .analytics-card{box-shadow:none}.opportunities-page .funnel-row{display:grid;grid-template-columns:minmax(90px,1fr) 30px minmax(70px,1.2fr) minmax(110px,auto);align-items:center;gap:8px;margin-top:11px;color:var(--lh-t);font-size:11px}
+.opportunities-page .funnel-row small,.opportunities-page .authority-row small{color:var(--lh-m);text-align:right;font-size:10px}.opportunities-page .funnel-track{height:7px;overflow:hidden;border-radius:8px;background:var(--lh-soft)}
+.opportunities-page .funnel-track i{display:block;height:100%;border-radius:inherit;background:var(--lh-p)}.opportunities-page .analytics-card-heading{align-items:flex-start}
+.opportunities-page .chart-switch{display:flex;flex:0 0 auto;border:1px solid var(--lh-b);border-radius:8px;overflow:hidden}.opportunities-page .chart-switch button{border:0;padding:6px 9px;background:var(--lh-s);color:var(--lh-m);cursor:pointer}.opportunities-page .chart-switch button[aria-pressed=true]{background:var(--lh-p);color:#fff}
+.opportunities-page .trend-svg{display:block;width:100%;height:180px;margin:12px 0 4px;overflow:visible}.opportunities-page .trend-svg line{stroke:var(--lh-b);stroke-width:.7}.opportunities-page .trend-svg polyline{fill:none;stroke-width:1.8;vector-effect:non-scaling-stroke}.opportunities-page .created-line{stroke:#2563eb}.opportunities-page .won-line{stroke:#15803d}.opportunities-page .lost-line{stroke:#b45353}
+.opportunities-page .bar-chart{display:flex;align-items:end;gap:4px;height:180px;overflow-x:auto;padding:10px 2px 24px}.opportunities-page .bar-group{position:relative;display:flex;flex:1 0 13px;align-items:end;justify-content:center;gap:1px;height:100%;border-bottom:1px solid var(--lh-b)}
+.opportunities-page .bar-group i{width:28%;min-height:0;border-radius:2px 2px 0 0}.opportunities-page .created-bar,.opportunities-page .created-dot{background:#2563eb}.opportunities-page .won-bar,.opportunities-page .won-dot{background:#15803d}.opportunities-page .lost-bar,.opportunities-page .lost-dot{background:#b45353}.opportunities-page .bar-group small{position:absolute;top:calc(100% + 4px);color:var(--lh-m);font-size:9px}
+.opportunities-page .chart-legend{display:flex;gap:14px;color:var(--lh-m);font-size:10px}.opportunities-page .chart-legend span:before{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;content:""}
+.opportunities-page .trend-table{max-height:180px;overflow:auto;margin-top:8px;border:1px solid var(--lh-b);border-radius:8px}.opportunities-page .trend-table table{font-size:10px}.opportunities-page .authority-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--lh-b);color:var(--lh-t);font-size:11px}.opportunities-page .authority-row span{overflow-wrap:anywhere}.opportunities-page .metric-definition{padding:10px 12px;border-left:3px solid var(--lh-p);background:var(--lh-soft);color:var(--lh-m);font-size:11px;line-height:1.5}
+.opportunities-page .report-builder{margin-top:14px}.opportunities-page .report-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0;color:var(--lh-t);font-size:11px}.opportunities-page .report-options label{display:flex;align-items:flex-start;gap:7px}.opportunities-page .report-actions button{min-height:38px}.opportunities-page .pdf-preview{margin-top:14px;border:1px solid var(--lh-b);border-radius:9px;overflow:hidden}.opportunities-page .pdf-preview>div{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:var(--lh-soft);color:var(--lh-t)}.opportunities-page .pdf-preview iframe{display:block;width:100%;height:540px;border:0;background:var(--lh-s)}
+.opportunities-page button :is(mat-icon,.mat-icon){transition:transform .18s ease}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.opportunities-page button:hover :is(mat-icon,.mat-icon){transform:translateY(-2px) scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.opportunities-page button :is(mat-icon,.mat-icon){transition:none}}
+@media(max-width:1100px){.opportunities-page .crm-indicators{grid-template-columns:repeat(3,minmax(0,1fr))}.opportunities-page .analytics-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.opportunities-page .crm-indicators{grid-template-columns:repeat(2,minmax(0,1fr))}.opportunities-page .metrics-heading,.opportunities-page .report-heading{align-items:stretch;flex-direction:column;gap:4px}.opportunities-page .metrics-heading mat-form-field,.opportunities-page .report-heading mat-form-field{width:100%}.opportunities-page .report-options{grid-template-columns:1fr 1fr}.opportunities-page .funnel-row{grid-template-columns:minmax(78px,1fr) 25px minmax(45px,.8fr);gap:6px}.opportunities-page .funnel-row small{grid-column:3;text-align:left}.opportunities-page .analytics-card-heading{flex-direction:column}.opportunities-page .date-filters mat-form-field{flex:1 1 120px;width:auto}}
+@media(prefers-reduced-motion:no-preference){.opportunities-page .crm-tabs button,.opportunities-page .chart-switch button{transition:color .16s ease,background-color .16s ease,border-color .16s ease}}
+@media (max-width: 760px) {
+  app-shell .shell-container .side-nav { width: min(82vw, 300px); }
+  app-shell .shell-container .content-area { padding: 20px 16px 32px; }
+  app-shell .shell-container .topbar { min-height: 60px; gap: 2px; padding-inline: 8px; }
+  app-shell .shell-container .menu-toggle { flex: 0 0 40px; margin-right: 0; }
+  app-shell .shell-container .toolbar-spacer { min-width: 0; }
+  app-shell .shell-container .company-button { flex: 0 1 100px; min-width: 0; max-width: 100px; overflow: hidden; padding-inline: 4px; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .company-button .mdc-button__label { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; overflow: hidden; }
+  app-shell .shell-container .profile-button .mdc-button__label { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .notification-button { flex: 0 0 36px; width: 36px; margin: 0; }
+  app-shell .shell-container .profile-button { flex: 0 1 74px; min-width: 0; max-width: 74px; overflow: hidden; padding-inline: 4px; text-overflow: ellipsis; white-space: nowrap; }
+  app-shell .shell-container .topbar-context { flex: 0 1 60px; min-width: 0; overflow: hidden; max-width: 60px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 }
