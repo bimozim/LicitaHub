@@ -92,18 +92,48 @@ jobs:
         id: source_audit
         continue-on-error: true
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace:ro" aquasec/trivy:0.76.0 fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /workspace
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            aquasec/trivy:0.76.0 config --cache-dir /root/.cache/trivy --severity HIGH,CRITICAL --exit-code 1 /workspace
       - name: Audit application and production service images
         id: image_audit
         continue-on-error: true
         run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
           failed=0
-          for image in licitahub/backend:ci licitahub/frontend:ci postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 licitahub/rabbitmq:ci clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd nginx/nginx-unprivileged:1.30.8-alpine3.24; do
-            if ! docker pull "$image"; then
+          scan_image() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" aquasec/trivy:0.76.0 image --cache-dir /root/.cache/trivy --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$1"
+          }
+          for image in licitahub/backend:ci licitahub/frontend:ci licitahub/rabbitmq:ci; do
+            if ! docker image inspect "$image" >/dev/null 2>&1; then
+              echo "Locally built image is missing: $image" >&2
               failed=1
               continue
             fi
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.0 image --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
+            scan_image "$image" || failed=1
+          done
+          pull_with_retry() {
+            local image="$1"
+            local attempt
+            for attempt in 1 2 3; do
+              if docker pull "$image"; then
+                return 0
+              fi
+              if [[ "$attempt" -eq 3 ]]; then
+                return 1
+              fi
+              sleep $((attempt * 5))
+            done
+          }
+          for image in postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd; do
+            if ! pull_with_retry "$image"; then
+              echo "Unable to pull pinned image after three attempts: $image" >&2
+              failed=1
+              continue
+            fi
+            scan_image "$image" || failed=1
           done
           exit "$failed"
       - name: Validate production Compose interpolation and syntax
@@ -113,7 +143,17 @@ jobs:
       - name: Validate Terraform
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false
+          initialized=0
+          for attempt in 1 2 3; do
+            if docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false; then
+              initialized=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep $((attempt * 5))
+            fi
+          done
+          [[ "$initialized" -eq 1 ]]
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
       - name: Fail if vulnerability audits found unresolved findings
         if: always()

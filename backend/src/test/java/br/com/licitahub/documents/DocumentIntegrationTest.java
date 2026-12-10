@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -33,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 @ActiveProfiles("test") @Testcontainers
 @org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 class DocumentIntegrationTest {
+    private static final ZoneId CALENDAR_ZONE=ZoneId.of("America/Campo_Grande");
     private static final String STORAGE=System.getProperty("java.io.tmpdir")+"/licitahub-document-test-"+UUID.randomUUID();
     @Container @ServiceConnection static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:17.12");
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry){registry.add("licitahub.documents.storage-path",()->STORAGE);}
@@ -99,7 +101,7 @@ class DocumentIntegrationTest {
 
     @Test void linksReusableWorkspaceDocumentsToOpportunityChecklistAndReportsExpiryAlertsOnce(){
         UUID user=user("docs-checklist@fixture.test"),session=session(user),workspace=personal(user);auth(user,session);
-        var doc=documents.create(user,workspace,metadata("Atestado técnico",LocalDate.now().plusDays(7)),file("atestado.pdf",PDF,"application/pdf"));
+        var doc=documents.create(user,workspace,metadata("Atestado técnico",LocalDate.now(CALENDAR_ZONE).plusDays(7)),file("atestado.pdf",PDF,"application/pdf"));
         UUID opportunity=UUID.randomUUID();db.sql("INSERT INTO commercial_opportunities(id,personal_workspace_id,created_by,source,title) VALUES (?,?,?,'MANUAL','Oportunidade checklist')").params(opportunity,workspace,user).update();
         var checklist=documents.createChecklist(user,workspace,opportunity,new ChecklistCreate("Habilitação","INITIAL_CATEGORIES"));
         assertThat(checklist.requirements()).hasSize(6);assertThat(checklist.disclaimer()).contains("não é universal");
@@ -111,7 +113,7 @@ class DocumentIntegrationTest {
         var inbox=documents.notifications(user,workspace,0,10);assertThat(inbox.unreadCount()).isEqualTo(1);assertThat(inbox.items()).singleElement().satisfies(n->assertThat(n.documentId()).isEqualTo(doc.id()));
     }
 
-    private MetadataInput metadata(String title,LocalDate expiry){return new MetadataInput(title,Category.FISCAL,"Descrição","Emissor",null,LocalDate.now().minusDays(1),expiry,null,List.of("fiscal"),"Observação",0);}
+    private MetadataInput metadata(String title,LocalDate expiry){return new MetadataInput(title,Category.FISCAL,"Descrição","Emissor",null,LocalDate.now(CALENDAR_ZONE).minusDays(1),expiry,null,List.of("fiscal"),"Observação",0);}
     private static MockMultipartFile file(String name,byte[] bytes,String type){return new MockMultipartFile("file",name,type,bytes);}
     private UUID user(String email){UUID id=UUID.randomUUID();db.sql("INSERT INTO users(id,email,password_hash,state,email_verified_at) VALUES(?,?,'fixture-hash','ACTIVE',now())").params(id,email).update();return id;}
     private UUID session(UUID user){UUID id=UUID.randomUUID();db.sql("INSERT INTO auth_sessions(id,user_id,created_at,expires_at) VALUES(?,?,now(),now()+interval '1 hour')").params(id,user).update();return id;}

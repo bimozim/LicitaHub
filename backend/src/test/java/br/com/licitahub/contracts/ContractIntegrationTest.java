@@ -8,6 +8,7 @@ import br.com.licitahub.business.SimulationWorkspaceAccess;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -35,6 +36,7 @@ import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(properties="licitahub.notifications.poll-interval=3600000") @ActiveProfiles("test") @Testcontainers
 class ContractIntegrationTest {
+    private static final ZoneId CALENDAR_ZONE=ZoneId.of("America/Campo_Grande");
     @Container @ServiceConnection static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:17.12");
     @Autowired ContractService contracts;@Autowired ContractAlertScheduler alerts;@Autowired JdbcClient db;@Autowired ContractController controller;
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
@@ -105,7 +107,7 @@ class ContractIntegrationTest {
 
     @Test void createsIdempotentInAppDeadlineAlertsWithoutEmailByDefault(){
         UUID user=user(),session=session(user),workspace=personal(user);auth(user,session);Fields base=fields("CTR-ALERT",0);
-        Fields upcoming=new Fields(base.contractNumber(),base.contractorName(),base.contractorTaxId(),base.contractingAuthority(),base.objectDescription(),base.managerName(),base.inspectorName(),base.signedOn(),base.startsOn(),LocalDate.now().plusDays(30),base.originalAmount(),base.currentAmount(),base.paymentTerms(),base.guarantees(),base.observations(),base.items(),base.documentIds());
+        Fields upcoming=new Fields(base.contractNumber(),base.contractorName(),base.contractorTaxId(),base.contractingAuthority(),base.objectDescription(),base.managerName(),base.inspectorName(),base.signedOn(),base.startsOn(),LocalDate.now(CALENDAR_ZONE).plusDays(30),base.originalAmount(),base.currentAmount(),base.paymentTerms(),base.guarantees(),base.observations(),base.items(),base.documentIds());
         View contract=contracts.create(user,workspace,new CreateInput(Source.MANUAL,null,null,null,false,true,upcoming));
         alerts.notifyUpcoming();alerts.notifyUpcoming();
         assertThat(contracts.notifications(user,workspace,0,20).items()).filteredOn(n->n.contractId().equals(contract.summary().id())).hasSize(1);

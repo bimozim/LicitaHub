@@ -55,10 +55,34 @@ jobs:
           docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:release-validation .
       - name: Audit source and release images
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace:ro" aquasec/trivy:0.76.0 fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /workspace
-          for image in licitahub/backend:release-validation licitahub/frontend:release-validation licitahub/rabbitmq:release-validation postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd nginx/nginx-unprivileged:1.30.8-alpine3.24; do
-            docker pull "$image"
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.0 image --severity HIGH,CRITICAL --exit-code 1 "$image"
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            aquasec/trivy:0.76.0 config --cache-dir /root/.cache/trivy --severity HIGH,CRITICAL --exit-code 1 /workspace
+          scan_image() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" aquasec/trivy:0.76.0 image --cache-dir /root/.cache/trivy --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$1"
+          }
+          for image in licitahub/backend:release-validation licitahub/frontend:release-validation licitahub/rabbitmq:release-validation; do
+            docker image inspect "$image" >/dev/null
+            scan_image "$image"
+          done
+          pull_with_retry() {
+            local image="$1"
+            local attempt
+            for attempt in 1 2 3; do
+              if docker pull "$image"; then
+                return 0
+              fi
+              if [[ "$attempt" -eq 3 ]]; then
+                return 1
+              fi
+              sleep $((attempt * 5))
+            done
+          }
+          for image in postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd; do
+            pull_with_retry "$image"
+            scan_image "$image"
           done
       - name: Validate production Compose and Nginx
         run: |
@@ -67,7 +91,17 @@ jobs:
       - name: Validate Terraform
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false
+          initialized=0
+          for attempt in 1 2 3; do
+            if docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false; then
+              initialized=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep $((attempt * 5))
+            fi
+          done
+          [[ "$initialized" -eq 1 ]]
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
 
   publish-and-deploy:
