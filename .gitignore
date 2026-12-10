@@ -27,3 +27,4 @@ crash.*.log
 *.tfvars
 deploy/production.env
 deploy/backup.env
+AGENTS.md
