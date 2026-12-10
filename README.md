@@ -1,62 +1,180 @@
 # LicitaHub
 
-LicitaHub é um projeto de portfólio para apoiar o acompanhamento e o planejamento de participação em contratações públicas brasileiras. O catálogo usa dados públicos do PNCP quando disponíveis. A aplicação é complementar aos canais oficiais e não envia propostas nem representa o Governo.
+### Plataforma Full Stack de Gestão de Licitações Públicas
 
-## Funcionalidades
+**Java 21 · Spring Boot · Angular 21 · PostgreSQL · RabbitMQ · Docker**
 
-- Cadastro, confirmação de e-mail, login, sessões e recuperação de senha por OTP.
-- Workspaces pessoais, empresariais e de demonstração, empresas, convites, equipes e RBAC.
-- Catálogo público PNCP com sincronização paginada em segundo plano; monitoramento por perfis e correspondência determinística.
-- Simulações de licitação identificadas como estimativas internas.
-- CRM de oportunidades com Kanban e lista; documentos privados e checklists; propostas comerciais; contratos e execução; agenda e tarefas.
-- Dashboard gerencial e relatórios com isolamento por workspace e permissões financeiras.
+O LicitaHub é uma aplicação full stack para centralizar a consulta, o monitoramento, o planejamento e a gestão interna de oportunidades de contratação pública. O projeto aplica engenharia de software a um domínio com múltiplos atores, dados de origem pública, informações privadas por workspace e fluxos operacionais relacionados.
 
-O estado de implementação e as limitações de cada módulo estão no [roadmap](docs/08-roadmap.md). Integrações com o governo são somente leitura; etapas comerciais e documentos registrados pelo usuário não alteram sistemas oficiais.
+Desenvolvido como projeto de portfólio, demonstra competências em desenvolvimento Java Backend, integração Full Stack, arquitetura modular, segurança de aplicações, persistência relacional, mensageria, testes automatizados e automação de infraestrutura.
 
-## Arquitetura e tecnologias
+## Funcionalidades por domínio
 
-O produto é um monólito modular: uma API Spring Boot 4.2 com módulos organizados por domínio, um cliente Angular e serviços de suporte. Não há microsserviços.
+### Identidade e workspaces
 
-- Java 21, Spring Boot, Spring Security, JWT e Argon2id.
-- Angular 21, TypeScript e Angular Material/CDK.
-- PostgreSQL 17 e Flyway; as migrações são incrementais e o Hibernate valida o esquema.
-- RabbitMQ/Spring AMQP para trabalho assíncrono. A Transactional Outbox grava a intenção no mesmo commit da operação de negócio; publicação e consumo são idempotentes e podem entregar pelo menos uma vez.
-- Docker Compose para desenvolvimento; Docker, Nginx, Terraform e GitHub Actions preparados para uma implantação futura.
+- Cadastro, confirmação de e-mail, autenticação, sessões e recuperação de senha por OTP.
+- Workspaces pessoais, empresariais e de demonstração, com empresas, equipes, convites e papéis.
+- Autorização revalidada no backend e separação de dados pelo workspace ativo.
 
-Os dados empresariais e pessoais são associados explicitamente a workspaces. O backend revalida vínculo, papel e autorização a cada operação; o frontend não é a barreira de segurança. OWNER, ADMIN, MANAGER, ANALYST e VIEWER possuem permissões distintas, inclusive para informações financeiras.
+### Inteligência de contratações
 
-## Segurança e limitações
+- Catálogo persistido de contratações públicas do PNCP, com sincronização paginada assíncrona quando o serviço externo está disponível.
+- Perfis de monitoramento com critérios configuráveis, compatibilidade determinística e justificativas.
+- Simulações de licitação com dados e resultados identificados como estimativas internas.
 
-Tokens de sessão são mantidos em cookies protegidos; OTP, senhas e tokens de autenticação não são armazenados em Web Storage. Payloads sensíveis da Outbox são cifrados. Arquivos ficam em armazenamento privado, com validação de formato, limite, checksum e autorização por workspace. Em produção, downloads exigem resultado `CLEAN`; documentos `NOT_SCANNED` permanecem bloqueados.
+### Gestão comercial e operacional
 
-O projeto não está homologado para hospedagem pública. Riscos conhecidos incluem uma vulnerabilidade HIGH transitiva `tar@7.5.24` apenas na árvore de desenvolvimento Angular (R-01), achados CRITICAL/HIGH nas imagens PostgreSQL e ClamAV e no estágio de build Node (R-02), além da pendência R-04 mantida aberta. A auditoria Maven R-03 consultou 178 componentes na OSV sem correspondências conhecidas. Achados de scanner precisam de triagem de aplicabilidade, não equivalem automaticamente a exploração. HTTPS real, runtime ARM64, backups externos/restauração e inspeção ClamAV final ainda dependem de homologação. Consulte [preparação de infraestrutura](deploy/README.md).
+- Oportunidades com quadro Kanban, lista, filtros, histórico e acompanhamento por workspace.
+- Propostas comerciais com composição de preços, versões, revisão e exportação PDF.
+- Contratos com acompanhamento de ciclo de vida, entregas, registros financeiros, aditivos e obrigações.
+- Agenda, tarefas, recorrência, prazos e compromissos derivados dos módulos de origem.
+
+### Documentos e análise
+
+- Documentos privados com metadados, versões, vencimentos e checklists de habilitação.
+- Dashboard gerencial e relatórios com filtros, exportação e respeito às permissões financeiras.
+
+## Arquitetura
+
+O backend é um monólito modular executado em um processo Spring Boot, com módulos organizados por domínio. Angular fornece a interface web. PostgreSQL armazena dados relacionais e a Transactional Outbox; RabbitMQ encaminha trabalho assíncrono.
+
+```mermaid
+flowchart LR
+    User[Usuário] --> SPA[Angular 21]
+    SPA -->|REST /api| API
+
+    subgraph App[Monólito modular — Spring Boot]
+        API[API e segurança]
+        Domains[Módulos de domínio]
+        OutboxWriter[Adaptador de notificações]
+        Publisher[Publicador da Outbox]
+        Consumer[Consumidor de notificações]
+        API --> Domains
+        Domains --> OutboxWriter
+    end
+
+    OutboxWriter --> DB[(PostgreSQL 17<br/>dados e Outbox)]
+    Publisher --> DB
+    Publisher -->|publicação confirmada| MQ[RabbitMQ]
+    MQ -->|mensagem persistente| Consumer
+    Consumer --> DB
+    Consumer --> SMTP[SMTP<br/>Mailpit local ou provedor configurado]
+    Domains -->|consulta pública, somente leitura| PNCP[API do PNCP]
+    Domains --> Files[(Armazenamento privado)]
+    Files --> Scanner[ClamAV, quando habilitado]
+    Nginx[Nginx<br/>configuração preparada] -.-> SPA
+    Nginx -. encaminha /api .-> API
+```
+
+No desenvolvimento, o servidor Angular encaminha `/api` à API local. Nginx está preparado para servir a SPA e encaminhar a API em uma implantação futura.
+
+## Competências e decisões de engenharia
+
+- **Backend Java:** APIs REST com DTOs e validação; regras de negócio separadas por domínio; integração com PostgreSQL via JPA e JDBC.
+- **Monólito modular:** fronteiras de domínio explícitas sem introduzir microsserviços para fluxos que podem ser atendidos no mesmo processo.
+- **Inversão de dependência entre módulos:** contratos de notificação são definidos por interfaces de porta; o adaptador central grava os eventos na Outbox.
+- **Transactional Outbox:** a intenção de notificação é inserida na mesma transação dos dados de negócio. O publicador marca o evento como publicado somente após confirmação e roteamento pelo broker.
+- **Concorrência e idempotência:** leases, locks e estados persistidos controlam a reivindicação e o processamento de eventos; ACK manual evita confirmar mensagens antes do resultado do consumidor.
+- **Entrega de mensagens:** o processamento é pelo menos uma vez, não exactly-once. Uma falha entre a aceitação SMTP e a persistência do estado final ainda pode causar uma entrega duplicada.
+- **Segurança multi-tenant:** vínculo, papel e permissões financeiras são verificados no backend; identificadores enviados pelo frontend não concedem acesso.
+- **Integridade dos dados:** migrations incrementais, constraints e índices no PostgreSQL; Hibernate valida o esquema. Cálculos financeiros autoritativos usam `BigDecimal`.
+- **Controle concorrente:** versões e verificações de estado protegem alterações simultâneas nos fluxos que requerem controle otimista.
+
+## Stack tecnológica
+
+| Camada | Tecnologias |
+|---|---|
+| Interface web | Angular 21, TypeScript, Angular Material e Angular CDK |
+| Backend | Java 21, Spring Boot 4.2, Spring MVC, Spring Security, Spring Data JPA e JDBC |
+| Identidade | JWT, cookies HttpOnly para renovação de sessão, Argon2id e OTP |
+| Persistência | PostgreSQL 17, Flyway e Hibernate em modo de validação |
+| Mensageria | RabbitMQ e Spring AMQP |
+| Documentos | Armazenamento privado local e política de inspeção de arquivos |
+| Testes | JUnit, Spring Test, Maven Failsafe, Testcontainers e testes Angular |
+| Infraestrutura | Docker Compose, Dockerfiles, Nginx, Terraform para OCI e GitHub Actions |
+
+## Segurança e dados
+
+Senhas são protegidas com Argon2id. O access token é mantido em memória no navegador; o refresh token usa cookie HttpOnly. Tokens e senhas não são armazenados em `localStorage` ou `sessionStorage`. Requisições mutáveis aplicam proteção CSRF, e respostas públicas de autenticação não revelam se uma conta existe.
+
+Dados pessoais, empresariais, demonstrativos e simulados mantêm contextos distintos. Permissões de leitura e escrita, inclusive as financeiras, são aplicadas pela API e às exportações.
+
+Documentos ficam fora da área pública do frontend, com validação de formato e tamanho, checksum e autorização por workspace. A política de produção bloqueia downloads sem resultado de inspeção `CLEAN`; `NOT_SCANNED` não significa arquivo seguro. A homologação operacional do scanner está descrita na [documentação de infraestrutura](deploy/README.md).
+
+## Modelagem e persistência
+
+O PostgreSQL usa o schema `licitahub`, identificadores UUID, chaves estrangeiras, constraints e índices definidos pelas migrations. O Flyway aplica alterações incrementais até V17; Hibernate opera com `ddl-auto=validate` e não altera o esquema. Instantes são persistidos em UTC, preservando a semântica de datas civis de negócio.
+
+## Mensageria assíncrona
+
+Eventos de notificação são gravados na Outbox dentro da transação de origem. O publicador envia ao RabbitMQ mensagens persistentes com referências aos eventos, aguarda publisher confirm e verifica o roteamento. O consumidor usa ACK manual e estados persistidos para distinguir eventos processados, ocupados, expirados ou terminais. Falhas têm retentativas limitadas, backoff e DLQ. O efeito externo de e-mail permanece sujeito à semântica pelo menos uma vez descrita acima.
+
+## Testes automatizados
+
+O backend possui testes unitários e de integração. Testcontainers fornece PostgreSQL e RabbitMQ descartáveis para os testes que exigem esses serviços, e Maven Failsafe verifica o JAR empacotado. Os testes cobrem fluxos de domínio, autenticação, isolamento, permissões, concorrência e mensageria. O frontend tem testes automatizados e teste da toolchain; scripts operacionais possuem cenários simulados não destrutivos.
+
+Comandos a partir da raiz do repositório:
+
+```bash
+cd backend
+./mvnw -B -ntp clean verify
+
+cd ../frontend
+npm ci
+npm run test:toolchain
+npm test -- --watch=false
+npm run build -- --configuration production
+```
+
+Os testes de integração que usam Testcontainers requerem Docker. Uma suíte local aprovada não substitui a homologação do ambiente de implantação.
+
+## Infraestrutura e automação
+
+Docker Compose define os serviços locais. O repositório também contém Dockerfiles, configuração Nginx, Compose de produção, Terraform para OCI e workflows GitHub Actions. O CI automatiza testes, builds e verificações de configuração e segurança; o workflow de release é manual e protegido por gates. Esses arquivos demonstram preparação de infraestrutura e automação, não uma implantação pública existente.
+
+## Estrutura do repositório
+
+```text
+backend/                 API Spring Boot, migrations e testes Java
+frontend/                Aplicação Angular, testes e configuração Nginx
+deploy/                  Imagens, scripts e instruções operacionais
+terraform/oci/           Infraestrutura como código para Oracle Cloud
+docs/                    Visão do produto, arquitetura, segurança e validação
+.github/workflows/       Workflows de CI e release manual
+docker-compose.yml       Serviços locais de desenvolvimento
+compose.production.yml   Configuração preparada para produção
+```
 
 ## Execução local
 
-Pré-requisitos: Java 21, Node.js 22, npm 10, Docker com Compose e acesso aos repositórios de dependências. O Maven Wrapper fixa a distribuição Maven.
+Pré-requisitos: Java 21, Node.js 22, npm 10, Docker com Docker Compose e acesso aos repositórios de dependências.
 
-1. Crie o arquivo local de configuração, sem reutilizar credenciais de produção:
+1. Crie a configuração local privada e preencha os valores necessários com credenciais exclusivas de desenvolvimento:
 
    ```bash
    install -m 600 .env.example .env
    ```
 
-2. Preencha os valores locais necessários no `.env`. Para reutilizar um volume PostgreSQL existente, mantenha a senha já configurada nele. Confira a interpolação e inicie apenas os serviços locais:
+   Gere as chaves locais e confira as variáveis conforme o [guia de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md). O exemplo usa Mailpit como destino local de e-mail. Não reutilize credenciais de produção.
+
+2. Valide a configuração e inicie os serviços locais:
 
    ```bash
    docker compose config --quiet
    docker compose --profile mail up -d --wait postgres rabbitmq mailpit
    ```
 
-3. Em um terminal Bash na raiz, exporte as variáveis e inicie o backend:
+3. Em um terminal Bash na raiz, exporte as variáveis para o backend:
 
    ```bash
-   set -a; source ./.env; set +a
+   set -a
+   source ./.env
+   set +a
    cd backend
    ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
    ```
 
-4. Em outro terminal, inicie o Angular:
+4. Em outro terminal, instale as dependências e inicie o frontend:
 
    ```bash
    cd frontend
@@ -64,21 +182,14 @@ Pré-requisitos: Java 21, Node.js 22, npm 10, Docker com Compose e acesso aos re
    npm start
    ```
 
-   Acesse `http://localhost:4200`. A porta SMTP/Web de Mailpit e o Actuator local estão descritos no [guia de ambiente](docs/07-ambiente-de-desenvolvimento.md). Spring Boot não carrega `.env` automaticamente; as variáveis precisam estar no ambiente do processo.
+   A interface fica em `http://localhost:4200` e a caixa de testes do Mailpit em `http://localhost:8025`. O Actuator local usa a porta 8081 e fica restrito ao loopback. Spring Boot não carrega `.env` automaticamente; as variáveis precisam estar no ambiente do processo.
 
-## Testes
+Use dados sintéticos no desenvolvimento. PostgreSQL e RabbitMQ locais usam volumes persistentes; não remova volumes para reiniciar os serviços. Consulte o [guia de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md) para detalhes de configuração.
 
-```bash
-cd backend && ./mvnw -B -ntp clean verify
-cd ../frontend && npm run test:toolchain
-npm test -- --watch=false
-npm run build -- --configuration production
-```
+## Contexto do projeto
 
-Integrações usam containers descartáveis quando Testcontainers está disponível. Evidência de referência: o clone limpo do baseline concluiu 137 testes Java e `PackagedJarIT`; nesta revisão passaram 74 testes Angular, o teste da toolchain npm e 31 cenários operacionais simulados. O build Angular de produção desta revisão gerou bundle inicial de 343,09 kB e 7 avisos CSS por componente, sem ultrapassar o limite inicial de 500 kB. Esses resultados não equivalem a homologação cloud.
+O LicitaHub é um projeto de portfólio, não uma plataforma oficial do Governo nem um produto comercial em operação. A integração PNCP consulta dados públicos; não transmite propostas, emite certidões ou altera registros governamentais. A aplicação ainda não está implantada nem homologada para operação pública. Limitações técnicas e requisitos de infraestrutura permanecem nos documentos específicos do repositório.
 
-## Documentação
+## Autoria
 
-- [Visão do produto](docs/01-visao-do-produto.md) · [Arquitetura](docs/06-arquitetura.md) · [Roadmap e pendências](docs/08-roadmap.md)
-- [Ambiente de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md) · [Plano de testes](docs/09-plano-de-testes.md)
-- [Segurança e autenticação](docs/12-autenticacao-e-seguranca.md) · [Preparação de infraestrutura](deploy/README.md)
+**Miguel Monteiro da Silva** · [GitHub: bimozim](https://github.com/bimozim)
