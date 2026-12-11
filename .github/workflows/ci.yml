@@ -5,12 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: licitahub-ci-${{ github.ref }}
+  group: licitahub-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -47,36 +48,6 @@ jobs:
       - run: npm run build -- --configuration production
         working-directory: frontend
 
-  dependency-audit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22.23.5
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-        working-directory: frontend
-      - name: Audit complete frontend dependency tree
-        id: full
-        continue-on-error: true
-        working-directory: frontend
-        run: npm audit --audit-level=high
-      - name: Audit production dependency tree
-        id: production
-        continue-on-error: true
-        working-directory: frontend
-        run: npm audit --omit=dev --audit-level=high
-      - name: Fail for unresolved high or critical advisories
-        if: always()
-        env:
-          FULL_AUDIT: ${{ steps.full.outcome }}
-          PRODUCTION_AUDIT: ${{ steps.production.outcome }}
-        run: |
-          [[ "$FULL_AUDIT" == success && "$PRODUCTION_AUDIT" == success ]]
-
   container-and-infrastructure:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -88,85 +59,53 @@ jobs:
           docker buildx build --platform linux/amd64 --load -f backend/Dockerfile -t licitahub/backend:ci backend
           docker buildx build --platform linux/amd64 --load -f frontend/Dockerfile -t licitahub/frontend:ci frontend
           docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:ci .
-      - name: Audit source configuration and secrets
-        id: source_audit
-        continue-on-error: true
-        run: |
-          mkdir -p "$RUNNER_TEMP/trivy-cache"
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace:ro" \
-            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
-            aquasec/trivy:0.76.0 config --cache-dir /root/.cache/trivy --severity HIGH,CRITICAL --exit-code 1 /workspace
-      - name: Audit application and production service images
-        id: image_audit
-        continue-on-error: true
-        run: |
-          mkdir -p "$RUNNER_TEMP/trivy-cache"
-          failed=0
-          scan_image() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" aquasec/trivy:0.76.0 image --cache-dir /root/.cache/trivy --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$1"
-          }
-          for image in licitahub/backend:ci licitahub/frontend:ci licitahub/rabbitmq:ci; do
-            if ! docker image inspect "$image" >/dev/null 2>&1; then
-              echo "Locally built image is missing: $image" >&2
-              failed=1
-              continue
-            fi
-            scan_image "$image" || failed=1
-          done
-          pull_with_retry() {
-            local image="$1"
-            local attempt
-            for attempt in 1 2 3; do
-              if docker pull "$image"; then
-                return 0
-              fi
-              if [[ "$attempt" -eq 3 ]]; then
-                return 1
-              fi
-              sleep $((attempt * 5))
-            done
-          }
-          for image in postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd; do
-            if ! pull_with_retry "$image"; then
-              echo "Unable to pull pinned image after three attempts: $image" >&2
-              failed=1
-              continue
-            fi
-            scan_image "$image" || failed=1
-          done
-          exit "$failed"
+          docker buildx build --platform linux/amd64 --load -f deploy/images/clamav.Dockerfile -t licitahub/clamav:ci .
+      - name: Smoke test the production ClamAV image
+        run: deploy/scripts/tests/clamav-image-smoke.sh licitahub/clamav:ci
       - name: Validate production Compose interpolation and syntax
         run: deploy/scripts/validate-production-compose.sh
+      - name: Validate Azure VM schedule safety contract
+        run: bash deploy/scripts/tests/azure-vm-schedule-safety.test.sh
+      - name: Validate Azure backup and shutdown coordination without services
+        run: bash deploy/scripts/tests/azure-backup-lifecycle-safety.test.sh
+      - name: Test mocked Azure VM lifecycle controller
+        run: python3 -m unittest discover -s deploy/scripts/tests -p 'test_azure_vm_lifecycle.py' -v
+      - name: Test mocked Azure VM ingress and IMDS firewall guard
+        run: python3 -m unittest discover -s deploy/scripts/tests -p 'test_azure_vm_network_guard.py' -v
+      - name: Test Azure VM schedule runbook with mocked Azure commands
+        run: pwsh -NoLogo -NoProfile -File deploy/scripts/tests/azure-vm-schedule.test.ps1
       - name: Validate Nginx with a disposable certificate
         run: deploy/scripts/validate-nginx-image.sh licitahub/frontend:ci
       - name: Validate Terraform
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
-          initialized=0
-          for attempt in 1 2 3; do
-            if docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false; then
-              initialized=1
-              break
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform hashicorp/terraform:1.14.3 fmt -check -recursive
+          for root in oci azure; do
+            initialized=0
+            for attempt in 1 2 3 4 5; do
+              if docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w "/workspace/terraform/$root" hashicorp/terraform:1.14.3 init -backend=false -input=false; then
+                initialized=1
+                break
+              fi
+              if [[ "$attempt" -lt 5 ]]; then
+                sleep $((attempt * 5))
+              fi
+            done
+            if [[ "$initialized" -ne 1 ]]; then
+              echo "Terraform provider initialization failed for $root after five attempts." >&2
+              exit 1
             fi
-            if [[ "$attempt" -lt 3 ]]; then
-              sleep $((attempt * 5))
+            if [[ "$root" == azure ]]; then
+              # Provider configuration is evaluated by validate; inert values prevent CLI login discovery.
+              docker run --rm \
+                -e ARM_USE_CLI=false \
+                -e ARM_SUBSCRIPTION_ID=00000000-0000-0000-0000-000000000000 \
+                -e ARM_TENANT_ID=00000000-0000-0000-0000-000000000000 \
+                -e ARM_CLIENT_ID=00000000-0000-0000-0000-000000000000 \
+                -e ARM_CLIENT_SECRET=ci-validation-only-no-auth \
+                -e TF_VAR_subscription_id=00000000-0000-0000-0000-000000000000 \
+                -v "$GITHUB_WORKSPACE:/workspace" -w "/workspace/terraform/$root" \
+                hashicorp/terraform:1.14.3 validate
+            else
+              docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w "/workspace/terraform/$root" hashicorp/terraform:1.14.3 validate
             fi
           done
-          [[ "$initialized" -eq 1 ]]
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
-      - name: Fail if vulnerability audits found unresolved findings
-        if: always()
-        env:
-          SOURCE_AUDIT: ${{ steps.source_audit.outcome }}
-          IMAGE_AUDIT: ${{ steps.image_audit.outcome }}
-        run: |
-          [[ "$SOURCE_AUDIT" == success && "$IMAGE_AUDIT" == success ]]
-
-  secret-scan:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Scan checked out files for secrets
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact --no-banner --exit-code 1 /repo

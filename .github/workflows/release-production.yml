@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Unique, immutable release label for the two multi-architecture images
+        description: Unique, immutable release label for the release images
         required: true
         type: string
 
@@ -12,101 +12,20 @@ permissions:
   contents: read
 
 jobs:
-  verify-release:
+  ci:
     if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - name: Maven tests and packaged-jar integration
-        working-directory: backend
-        run: ./mvnw -B -ntp clean verify
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22.23.5
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Frontend tests and production build
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run test:toolchain
-          npm test -- --watch=false
-          npm run build -- --configuration production
-      - name: Audit full and production npm dependency trees
-        working-directory: frontend
-        run: |
-          npm audit --audit-level=high
-          npm audit --omit=dev --audit-level=high
-      - name: Scan candidate source for secrets
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact --no-banner --exit-code 1 /repo
-      - name: Build validation images
-        run: |
-          docker buildx create --use --name licitahub-release-validation
-          docker buildx build --platform linux/amd64 --load -f backend/Dockerfile -t licitahub/backend:release-validation backend
-          docker buildx build --platform linux/amd64 --load -f frontend/Dockerfile -t licitahub/frontend:release-validation frontend
-          docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:release-validation .
-      - name: Audit source and release images
-        run: |
-          mkdir -p "$RUNNER_TEMP/trivy-cache"
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace:ro" \
-            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
-            aquasec/trivy:0.76.0 config --cache-dir /root/.cache/trivy --severity HIGH,CRITICAL --exit-code 1 /workspace
-          scan_image() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" aquasec/trivy:0.76.0 image --cache-dir /root/.cache/trivy --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$1"
-          }
-          for image in licitahub/backend:release-validation licitahub/frontend:release-validation licitahub/rabbitmq:release-validation; do
-            docker image inspect "$image" >/dev/null
-            scan_image "$image"
-          done
-          pull_with_retry() {
-            local image="$1"
-            local attempt
-            for attempt in 1 2 3; do
-              if docker pull "$image"; then
-                return 0
-              fi
-              if [[ "$attempt" -eq 3 ]]; then
-                return 1
-              fi
-              sleep $((attempt * 5))
-            done
-          }
-          for image in postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd; do
-            pull_with_retry "$image"
-            scan_image "$image"
-          done
-      - name: Validate production Compose and Nginx
-        run: |
-          deploy/scripts/validate-production-compose.sh
-          deploy/scripts/validate-nginx-image.sh licitahub/frontend:release-validation
-      - name: Validate Terraform
-        run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 fmt -check -recursive
-          initialized=0
-          for attempt in 1 2 3; do
-            if docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 init -backend=false -input=false; then
-              initialized=1
-              break
-            fi
-            if [[ "$attempt" -lt 3 ]]; then
-              sleep $((attempt * 5))
-            fi
-          done
-          [[ "$initialized" -eq 1 ]]
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/terraform/oci hashicorp/terraform:1.14.3 validate
+  security-audit:
+    if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
+    uses: ./.github/workflows/security-audit.yml
+    permissions:
+      contents: read
 
   publish-and-deploy:
     if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
-    needs: verify-release
+    needs: [ci, security-audit]
     environment: production
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -148,12 +67,21 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/${{ steps.image_namespace.outputs.owner }}/licitahub-frontend:${{ inputs.image_tag }}
+      - id: clamav
+        uses: docker/build-push-action@ca052bb54ab07994d31da066622c4b7dcafc81d8 # v6
+        with:
+          context: .
+          file: deploy/images/clamav.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ steps.image_namespace.outputs.owner }}/licitahub-clamav:${{ inputs.image_tag }}
       - name: Verify image digests before remote deployment
         env:
           BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
           FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
+          CLAMAV_DIGEST: ${{ steps.clamav.outputs.digest }}
         run: |
-          [[ "$BACKEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$FRONTEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$BACKEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$FRONTEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$CLAMAV_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
       - name: Prepare pinned SSH identity
         env:
           DEPLOY_SSH_KEY: ${{ secrets.OCI_DEPLOY_SSH_KEY }}
@@ -170,8 +98,9 @@ jobs:
           DEPLOY_USER: ${{ secrets.OCI_DEPLOY_USER }}
           BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
           FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
+          CLAMAV_DIGEST: ${{ steps.clamav.outputs.digest }}
         run: |
           [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ && "$DEPLOY_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]
           ssh -i "$HOME/.ssh/licitahub_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n /opt/licitahub/deploy/scripts/deploy-release.sh '$BACKEND_DIGEST' '$FRONTEND_DIGEST'"
+            "sudo -n /opt/licitahub/deploy/scripts/deploy-release.sh '$BACKEND_DIGEST' '$FRONTEND_DIGEST' '$CLAMAV_DIGEST'"
