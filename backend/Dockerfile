@@ -2,7 +2,7 @@
 ARG CORRETTO_BUILD_IMAGE=amazoncorretto:21.0.13-al2023@sha256:c846698de3d37ba3d6652d469bc3bcef46d9ce84148dcdea574a07c5ff3baf17
 ARG CORRETTO_RUNTIME_IMAGE=amazoncorretto:21.0.13-al2023-headless@sha256:ffc954d9f2bb0d7d3d1ff01ad420ec3f4d44334275b6e39002f60f365bf7e1a8
 FROM ${CORRETTO_BUILD_IMAGE} AS build
-ARG AL2023_RELEASE=2023.12.20261204
+ARG AL2023_RELEASE=2023.12.20261210
 RUN dnf upgrade --releasever=${AL2023_RELEASE} --refresh -y \
     && dnf install --releasever=${AL2023_RELEASE} -y unzip \
     && dnf clean all \
@@ -17,7 +17,7 @@ COPY src/ src/
 RUN --mount=type=cache,target=/root/.m2/repository ./mvnw -B -ntp -DskipTests package
 
 FROM ${CORRETTO_RUNTIME_IMAGE} AS runtime
-ARG AL2023_RELEASE=2023.12.20261204
+ARG AL2023_RELEASE=2023.12.20261210
 RUN dnf upgrade --releasever=${AL2023_RELEASE} --refresh -y \
     && dnf install --releasever=${AL2023_RELEASE} -y curl-minimal \
     && dnf clean all \
