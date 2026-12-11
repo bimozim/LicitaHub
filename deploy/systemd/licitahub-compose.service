@@ -1,0 +1,23 @@
+[Unit]
+Description=LicitaHub production Docker Compose stack
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/licitahub-data
+ConditionPathIsMountPoint=/srv/licitahub-data
+ConditionPathExists=/opt/licitahub/compose.production.yml
+ConditionPathExists=/etc/licitahub/production.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/licitahub
+ExecStartPre=/usr/bin/mountpoint -q /srv/licitahub-data
+ExecStartPre=/usr/bin/python3 /usr/local/sbin/licitahub-vm-lifecycle.py check-start-window
+ExecStart=/usr/bin/docker compose --env-file /etc/licitahub/production.env -f /opt/licitahub/compose.production.yml up -d --wait --wait-timeout 600
+ExecStop=/usr/bin/docker compose --env-file /etc/licitahub/production.env -f /opt/licitahub/compose.production.yml stop --timeout 90
+TimeoutStartSec=15m
+TimeoutStopSec=2m
+
+[Install]
+WantedBy=multi-user.target

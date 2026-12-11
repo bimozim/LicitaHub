@@ -1,0 +1,122 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - iptables
+  - ufw
+  - unattended-upgrades
+  - fail2ban
+  - chrony
+  - tzdata
+  - curl
+  - gnupg
+  - postgresql-client
+  - certbot
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/60-licitahub-hardening.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AuthenticationMethods publickey
+  - path: /etc/fail2ban/jail.d/sshd.local
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 5
+      findtime = 10m
+      bantime = 1h
+  - path: /etc/docker/daemon.json
+    owner: root:root
+    permissions: "0644"
+    content: |
+      {
+        "live-restore": true,
+        "log-driver": "json-file",
+        "log-opts": {"max-size": "10m", "max-file": "5"}
+      }
+  - path: /etc/systemd/system/licitahub-compose.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(systemd_compose_unit))}
+  - path: /etc/systemd/system/licitahub-private-homologation.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(private_homologation_systemd_unit))}
+  - path: /etc/systemd/system/licitahub-network-guard.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(vm_network_guard_systemd_unit))}
+  - path: /etc/systemd/system/licitahub-network-guard.timer
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(vm_network_guard_systemd_timer))}
+  - path: /etc/systemd/system/docker.service.d/20-licitahub-network-lockdown.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(docker_network_lockdown_dropin))}
+  - path: /usr/local/sbin/licitahub-vm-network-guard.py
+    owner: root:root
+    permissions: "0750"
+    content: |
+      ${indent(6, trimspace(vm_network_guard_script))}
+  - path: /etc/licitahub/public-ingress-enabled
+    owner: root:root
+    permissions: "0600"
+    content: "false"
+  - path: /usr/local/sbin/licitahub-vm-lifecycle.py
+    owner: root:root
+    permissions: "0750"
+    content: |
+      ${indent(6, trimspace(vm_lifecycle_script))}
+  - path: /etc/systemd/system/licitahub-vm-deallocate.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(vm_deallocate_systemd_unit))}
+  - path: /etc/systemd/system/licitahub-vm-deallocate.timer
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(vm_deallocate_systemd_timer))}
+  - path: /etc/systemd/system/licitahub-backup.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(backup_systemd_unit))}
+  - path: /etc/systemd/system/licitahub-backup.timer
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${indent(6, trimspace(azure_backup_systemd_timer))}
+
+runcmd:
+  - [systemctl, enable, --now, chrony]
+  - [systemctl, enable, --now, unattended-upgrades]
+  - [systemctl, enable, --now, fail2ban]
+  - [systemctl, reload, ssh]
+  - [timedatectl, set-timezone, UTC]
+  - [ufw, default, deny, incoming]
+  - [ufw, default, allow, outgoing]
+  - [ufw, allow, from, "${admin_cidr}", to, any, port, "22", proto, tcp]
+  - [ufw, --force, enable]
+  - [install, -d, -o, root, -g, root, -m, "0700", /etc/licitahub/secrets]
+  - [install, -d, -o, root, -g, root, -m, "0700", /etc/licitahub]
+  - [install, -d, -o, root, -g, root, -m, "0750", /opt/licitahub]
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, docker]
+  - [systemctl, enable, --now, licitahub-network-guard.timer]
+  - [systemctl, enable, licitahub-compose.service]

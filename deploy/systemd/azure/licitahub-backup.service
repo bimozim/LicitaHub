@@ -1,0 +1,22 @@
+[Unit]
+Description=Encrypted LicitaHub Azure backup with application writes paused
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/licitahub/backup.env
+EnvironmentFile=/etc/licitahub/production.env
+Environment=LICITAHUB_BACKUP_RESTART_GUARD=/usr/local/sbin/licitahub-vm-lifecycle.py
+Environment=LICITAHUB_BACKUP_REQUIRE_SYSTEMD=true
+ExecStartPre=/usr/local/sbin/licitahub-vm-lifecycle.py check-start-window
+ExecStart=/opt/licitahub/deploy/scripts/backup-maintenance.sh
+TimeoutStartSec=2h
+TimeoutStopSec=2m
+KillMode=control-group
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/licitahub-data /var/lib/docker /run/docker.sock
+NoNewPrivileges=true

@@ -48,7 +48,7 @@ check_block_dependencies() {
 
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
-: "${DATA_DEVICE:?Set DATA_DEVICE to the verified OCI block-volume device path}"
+: "${DATA_DEVICE:?Set DATA_DEVICE to the verified cloud block-volume device path}"
 : "${DATA_VOLUME_CONFIRMATION:?Set DATA_VOLUME_CONFIRMATION to confirm the exact blank device}"
 for tool in realpath python3 grep; do require_command "$tool"; done
 
@@ -129,8 +129,17 @@ volume_uuid=$(blkid -o value -s UUID "$device") || fail "Could not read the new 
 [[ -n "$volume_uuid" ]] || fail "The new filesystem UUID is empty"
 grep -q "^UUID=$volume_uuid /srv/licitahub-data " /etc/fstab || \
   printf 'UUID=%s /srv/licitahub-data ext4 defaults,noatime,nosuid,nodev 0 2\n' "$volume_uuid" >> /etc/fstab
-install -d -m 0750 /srv/licitahub-data/docker /srv/licitahub-data/documents /srv/licitahub-data/clamav /srv/licitahub-data/backups
+install -d -m 0750 /srv/licitahub-data/docker /srv/licitahub-data/documents /srv/licitahub-data/clamav /srv/licitahub-data/backups /srv/licitahub-data/postgres /srv/licitahub-data/rabbitmq
 python3 -c 'import json,os,pathlib,sys; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()) if p.exists() else {}; d["data-root"]="/srv/licitahub-data/docker"; t=p.with_suffix(".json.new"); t.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n"); os.chmod(t,0o644); os.replace(t,p)' /etc/docker/daemon.json
+install -d -m 0755 /etc/systemd/system/docker.service.d
+cat > /etc/systemd/system/docker.service.d/10-licitahub-data-root.conf <<'EOF'
+[Unit]
+RequiresMountsFor=/srv/licitahub-data
+
+[Service]
+ExecStartPre=/usr/bin/mountpoint -q /srv/licitahub-data
+EOF
+systemctl daemon-reload
 systemctl start docker.socket docker.service
 docker_stopped=0
 docker info --format '{{.DockerRootDir}}' | grep -Fx /srv/licitahub-data/docker >/dev/null || \

@@ -19,9 +19,11 @@ services:
 
   backend:
     volumes: !override []
+    networks: !override [app, data]
     tmpfs:
       - /var/lib/licitahub/private-documents:rw,noexec,nosuid,size=512m
     environment:
+      PNCP_SYNC_ENABLED: "false"
       AUTH_SMTP_HOST: mailpit
       AUTH_SMTP_PORT: "1025"
       AUTH_SMTP_USER: ""
@@ -32,9 +34,15 @@ services:
       mailpit: {condition: service_started}
 
   edge:
+    networks: !override [app]
     ports: !override
       - 127.0.0.1:18080:8080
       - 127.0.0.1:18443:8443
+
+  acme-bootstrap:
+    networks: !override [app]
+    ports: !override
+      - 127.0.0.1:18081:8080
 
   mailpit:
     image: axllent/mailpit:v1.34.1

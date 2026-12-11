@@ -5,6 +5,7 @@
 *.iml
 /backend/target/
 /frontend/node_modules/
+/deploy/**/__pycache__/
 /frontend/dist/
 /frontend/.angular/
 /frontend/coverage/
@@ -25,6 +26,7 @@
 crash.log
 crash.*.log
 *.tfvars
+/terraform/azure/backend.local.hcl
 deploy/production.env
 deploy/backup.env
 AGENTS.md

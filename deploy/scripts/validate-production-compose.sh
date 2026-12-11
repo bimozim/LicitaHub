@@ -14,4 +14,10 @@ ACME_DATA_DIR="$work/acme" \
 ACME_CONFIG_DIR="$work/acme/config" \
   docker compose --env-file "$root/deploy/production.env.example" \
     -f "$root/compose.production.yml" config --quiet
-echo "Production Compose syntax and required non-secret substitutions are valid."
+PRODUCTION_SECRET_DIR="$work/secrets" \
+ACME_DATA_DIR="$work/acme" \
+ACME_CONFIG_DIR="$work/acme/config" \
+  docker compose --env-file "$root/deploy/production.env.example" \
+    -f "$root/compose.production.yml" \
+    -f "$root/compose.private-homologation.yml" config --quiet
+echo "Production and private homologation Compose syntax with synthetic substitutions is valid."

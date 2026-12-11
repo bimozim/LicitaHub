@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconcile LicitaHub ingress and container IMDS firewall every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+OnCalendar=*-*-* 06:00:00 America/Campo_Grande
+OnCalendar=*-*-* 20:00:00 America/Campo_Grande
+AccuracySec=10s
+Unit=licitahub-network-guard.service
+
+[Install]
+WantedBy=timers.target

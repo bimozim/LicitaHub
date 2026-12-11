@@ -1,0 +1,20 @@
+[Unit]
+Description=LicitaHub disposable private homologation Docker Compose stack
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+ConditionPathExists=/opt/licitahub/compose.production.yml
+ConditionPathExists=/opt/licitahub/compose.private-homologation.yml
+ConditionPathExists=/etc/licitahub/private-homologation.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/licitahub
+ExecStart=/usr/bin/docker compose --env-file /etc/licitahub/private-homologation.env -f /opt/licitahub/compose.production.yml -f /opt/licitahub/compose.private-homologation.yml up -d --wait --wait-timeout 900
+ExecStop=/usr/bin/docker compose --env-file /etc/licitahub/private-homologation.env -f /opt/licitahub/compose.production.yml -f /opt/licitahub/compose.private-homologation.yml stop --timeout 90
+TimeoutStartSec=20m
+TimeoutStopSec=2m
+
+[Install]
+WantedBy=multi-user.target

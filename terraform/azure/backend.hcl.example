@@ -1,0 +1,12 @@
+# Template não secreto: configure um Blob privado já criado separadamente.
+# Para operação local use Azure CLI + Entra ID; para CI, OIDC federado.
+# Conceda Storage Blob Data Contributor somente no container de estado.
+# O backend usa lease Blob para locking e consistência; não use access keys/SAS.
+# Restrinja rede do Storage e habilite HTTPS/TLS, sem acesso anônimo.
+resource_group_name  = "REPLACE_STATE_RESOURCE_GROUP"
+storage_account_name = "replacewithstateaccount"
+container_name       = "terraform-state"
+key                  = "licitahub/azure.tfstate"
+use_azuread_auth     = true
+use_cli              = true
+subscription_id      = "REPLACE_SUBSCRIPTION_ID"

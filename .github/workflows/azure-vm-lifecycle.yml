@@ -1,0 +1,145 @@
+name: Azure VM lifecycle control
+
+on:
+  schedule:
+    - cron: '45 9 * * *' # 05:45 America/Campo_Grande (UTC-04:00)
+    - cron: '30 0 * * *' # First external fallback after the 20:15 backup deadline
+    - cron: '50 0 * * *' # Second attempt; GitHub scheduled runs can be delayed or skipped
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: VM operation
+        type: choice
+        options: [start, deallocate]
+        required: true
+      confirm_deallocation:
+        description: Confirm a manual deallocation after checking that no backup is active
+        type: boolean
+        required: false
+        default: false
+
+# This workflow remains inert until an administrator explicitly sets the
+# repository variable AZURE_VM_CONTROL_ENABLED=true and configures Entra OIDC.
+permissions:
+  id-token: write
+
+concurrency:
+  group: licitahub-azure-vm-lifecycle
+  cancel-in-progress: false
+
+jobs:
+  lifecycle:
+    if: vars.AZURE_VM_CONTROL_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Validate non-secret VM identifiers
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_VM_ID: ${{ vars.AZURE_VM_ID }}
+        run: |
+          set -euo pipefail
+          [[ -n "$AZURE_CLIENT_ID" && -n "$AZURE_TENANT_ID" && -n "$AZURE_SUBSCRIPTION_ID" && -n "$AZURE_VM_ID" ]]
+          [[ "$AZURE_VM_ID" =~ ^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\.Compute/virtualMachines/[^/]+$ ]]
+
+      - name: Authenticate to Azure using OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start or deallocate the selected VM
+        env:
+          AZURE_VM_ID: ${{ vars.AZURE_VM_ID }}
+          MANUAL_OPERATION: ${{ inputs.operation }}
+          CONFIRM_DEALLOCATION: ${{ inputs.confirm_deallocation }}
+          SCHEDULE: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            operation="$MANUAL_OPERATION"
+          elif [[ "$SCHEDULE" == '45 9 * * *' ]]; then
+            operation=start
+          else
+            operation=deallocate
+          fi
+
+          local_time() {
+            TZ=America/Campo_Grande date +%H:%M
+          }
+
+          power_state() {
+            local result=''
+            for attempt in 1 2 3; do
+              if result="$(az vm get-instance-view --ids "$AZURE_VM_ID" \
+                --query "instanceView.statuses[?starts_with(code, 'PowerState/')].code | [0]" \
+                --output tsv 2>/dev/null)" && [[ -n "$result" && "$result" != 'None' ]]; then
+                printf '%s\n' "$result"
+                return 0
+              fi
+              sleep "$((attempt * 2))"
+            done
+            echo 'Could not verify Azure VM power state after bounded retries' >&2
+            return 1
+          }
+
+          invoke_vm_action() {
+            local action="$1"
+            for attempt in 1 2 3; do
+              if az vm "$action" --ids "$AZURE_VM_ID" --no-wait >/dev/null 2>&1; then
+                return 0
+              fi
+              sleep "$((attempt * 3))"
+            done
+            echo "Azure VM $action failed after bounded retries" >&2
+            return 1
+          }
+
+          case "$operation" in
+            start)
+              now="$(local_time)"
+              if [[ "$now" < '05:45' || ! "$now" < '20:00' ]]; then
+                echo 'Refusing to start the VM outside the approved Campo Grande service window' >&2
+                exit 1
+              fi
+              desired='PowerState/running'
+              current="$(power_state)"
+              [[ "$current" == "$desired" ]] && exit 0
+              invoke_vm_action start
+              ;;
+            deallocate)
+              now="$(local_time)"
+              if [[ "$now" < '20:30' && ! "$now" < '05:45' ]]; then
+                echo 'Refusing deallocation before the backup grace period or during public hours' >&2
+                exit 1
+              fi
+              if [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' && "$CONFIRM_DEALLOCATION" != 'true' ]]; then
+                echo 'Manual deallocation requires explicit confirmation after checking backup state' >&2
+                exit 1
+              fi
+              desired='PowerState/deallocated'
+              current="$(power_state)"
+              [[ "$current" == "$desired" ]] && exit 0
+              invoke_vm_action deallocate
+              ;;
+            *)
+              echo 'Unsupported VM operation' >&2
+              exit 2
+              ;;
+          esac
+
+          for ((attempt = 1; attempt <= 80; attempt++)); do
+            current="$(power_state)"
+            if [[ "$current" == "$desired" ]]; then
+              exit 0
+            fi
+            sleep 15
+          done
+
+          echo "VM did not reach the requested state: $desired" >&2
+          exit 1

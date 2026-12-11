@@ -124,7 +124,9 @@ cat > "$release_dir/backup-maintenance.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ -n ${LICITAHUB_ENV_FILE:-} && -n ${LICITAHUB_COMPOSE_FILE:-} && -n ${BACKUP_PASSPHRASE_FILE:-} ]]
-[[ -n ${BACKUP_OUTPUT_DIR:-} && ${UPLOAD_TO_OCI:-false} == true ]]
+[[ -n ${BACKUP_OUTPUT_DIR:-} ]]
+[[ ( ${UPLOAD_TO_OCI:-false} == true && ${UPLOAD_TO_AZURE:-false} == false ) || \
+   ( ${UPLOAD_TO_OCI:-false} == false && ${UPLOAD_TO_AZURE:-false} == true ) ]]
 [[ ${SIMULATE_BACKUP_FAILURE:-0} == 0 ]]
 SH
 chmod 0700 "$release_dir/backup-maintenance.sh"
@@ -145,6 +147,9 @@ BACKUP_PASSPHRASE_FILE=$tmp/passphrase
 UPLOAD_TO_OCI=true
 OCI_BACKUP_NAMESPACE=synthetic
 OCI_BACKUP_BUCKET=synthetic-backups
+UPLOAD_TO_AZURE=false
+AZURE_BACKUP_STORAGE_ACCOUNT=syntheticbackup
+AZURE_BACKUP_CONTAINER=synthetic-backups
 BACKUP_LOCAL_RETENTION_DAYS=14
 LICITAHUB_DOMAIN=licitahub.example.test
 MIGRATION_BACKWARD_COMPATIBLE=I_CONFIRMED_BACKWARD_COMPATIBLE
@@ -159,6 +164,7 @@ scenario=${SIMULATE_RELEASE:-success}
 state=${SIMULATED_RELEASE_STATE:?}
 old_backend='ghcr.io/licita-hub/licitahub-backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 old_frontend='ghcr.io/licita-hub/licitahub-frontend@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+old_clamav='clamav/clamav-debian:1.5.5@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
 read_state() { [[ -f "$state/$1" ]] && cat "$state/$1" || printf '%s' "$2"; }
 printf '%s\n' "$*" >> "${FAKE_DOCKER_TRACE:-/dev/null}"
 if [[ ${1:-} == info || ${1:-} == login ]]; then exit 0; fi
@@ -167,13 +173,24 @@ if [[ ${1:-} == inspect ]]; then
   format=${3:-}; id=${4:-}
   case "$format" in
     *Config.Image*)
-      if [[ $id == backend-id ]]; then read_state backend "$old_backend"; else read_state edge "$old_frontend"; fi
+      case "$id" in
+        backend-id) read_state backend "$old_backend" ;;
+        edge-id) read_state edge "$old_frontend" ;;
+        clamav-id) read_state clamav "$old_clamav" ;;
+        *) exit 35 ;;
+      esac
       ;;
     *State.Health*)
-      if [[ $id == backend-id ]]; then image=$(read_state backend "$old_backend"); else image=$(read_state edge "$old_frontend"); fi
+      case "$id" in
+        backend-id) image=$(read_state backend "$old_backend") ;;
+        edge-id) image=$(read_state edge "$old_frontend") ;;
+        clamav-id) image=$(read_state clamav "$old_clamav") ;;
+        *) exit 35 ;;
+      esac
       if [[ $scenario == rollback-fails && -f "$state/release-started" && $id == backend-id && $image == *aaaaaaaa* ]]; then echo unhealthy
       elif [[ $scenario == backend-health-fails && $id == backend-id && $image == *cccccccc* ]]; then echo unhealthy
       elif [[ $scenario == edge-health-fails && $id == edge-id && $image == *dddddddd* ]]; then echo unhealthy
+      elif [[ $scenario == clamav-health-fails && $id == clamav-id && $image == *ffffffff* ]]; then echo unhealthy
       else echo healthy; fi
       ;;
   esac
@@ -188,7 +205,12 @@ if [[ ${1:-} == compose ]]; then
     version|config|pull) exit 0 ;;
     ps)
       service=${!#}
-      if [[ $service == backend ]]; then printf 'backend-id\n'; else printf 'edge-id\n'; fi
+      case "$service" in
+        backend) printf 'backend-id\n' ;;
+        edge) printf 'edge-id\n' ;;
+        clamav) printf 'clamav-id\n' ;;
+        *) exit 36 ;;
+      esac
       ;;
     up)
       service=${@: -1}
@@ -199,6 +221,9 @@ if [[ ${1:-} == compose ]]; then
       elif [[ $service == edge ]]; then
         if [[ ( $scenario == edge-up-fails || $scenario == rollback-fails ) && ${LICITAHUB_FRONTEND_IMAGE:-} == *dddddddd* ]]; then exit 32; fi
         printf '%s' "${LICITAHUB_FRONTEND_IMAGE:-$old_frontend}" > "$state/edge"
+      elif [[ $service == clamav ]]; then
+        if [[ $scenario == clamav-up-fails && ${LICITAHUB_CLAMAV_IMAGE:-} == *ffffffff* ]]; then exit 37; fi
+        printf '%s' "${LICITAHUB_CLAMAV_IMAGE:-$old_clamav}" > "$state/clamav"
       fi
       exit 0
       ;;
@@ -220,12 +245,13 @@ chmod 0700 "$fakebin/docker" "$fakebin/curl"
 
 backend_digest="sha256:$(printf 'c%.0s' {1..64})"
 frontend_digest="sha256:$(printf 'd%.0s' {1..64})"
+clamav_digest="sha256:$(printf 'f%.0s' {1..64})"
 run_release() {
   mkdir -p "$tmp/release-state"
-  rm -f "$tmp/release-state/backend" "$tmp/release-state/edge" "$tmp/release-state/release-started"
+  rm -f "$tmp/release-state/backend" "$tmp/release-state/edge" "$tmp/release-state/clamav" "$tmp/release-state/release-started"
   env SIMULATED_RELEASE_STATE="$tmp/release-state" SIMULATE_RELEASE="${1:-success}" SIMULATE_BACKUP_FAILURE="${2:-0}" TMPDIR="$tmp/tmp" \
-    LICITAHUB_ENV_FILE="$tmp/production.env" LICITAHUB_COMPOSE_FILE="$tmp/compose.yml" \
-    bash "$release_dir/deploy-release.sh" "$backend_digest" "$frontend_digest"
+    LICITAHUB_ENV_FILE="${RELEASE_TEST_ENV_FILE:-$tmp/production.env}" LICITAHUB_COMPOSE_FILE="$tmp/compose.yml" \
+    bash "$release_dir/deploy-release.sh" "$backend_digest" "$frontend_digest" "$clamav_digest"
 }
 if output=$(run_release success 2>&1); then
   [[ "$output" == *"Release health checks passed"* ]] || fail "success scenario lacked success evidence"
@@ -233,12 +259,21 @@ if output=$(run_release success 2>&1); then
 else
   fail "deploy-release success simulation failed: $output; docker calls: $(cat "$tmp/docker.trace" 2>/dev/null || true)"
 fi
-for scenario in backend-up-fails backend-health-fails edge-up-fails edge-health-fails endpoint-fails; do
+cp "$tmp/production.env" "$tmp/production-azure.env"
+sed -i 's/^UPLOAD_TO_OCI=true$/UPLOAD_TO_OCI=false/; s/^UPLOAD_TO_AZURE=false$/UPLOAD_TO_AZURE=true/' "$tmp/production-azure.env"
+if output=$(RELEASE_TEST_ENV_FILE="$tmp/production-azure.env" run_release success 2>&1); then
+  [[ "$output" == *"Release health checks passed"* ]] || fail "Azure backup simulation lacked success evidence"
+  pass "deploy-release accepts an Azure Blob off-host backup using synthetic configuration"
+else
+  fail "deploy-release Azure backup simulation failed: $output"
+fi
+for scenario in clamav-up-fails clamav-health-fails backend-up-fails backend-health-fails edge-up-fails edge-health-fails endpoint-fails; do
   if output=$(run_release "$scenario" 2>&1); then fail "deploy-release accepted $scenario"; fi
   [[ "$output" == *"restoring the previously recorded"* ]] || fail "deploy-release did not roll back $scenario"
   backend=$(cat "$tmp/release-state/backend")
   edge=$(cat "$tmp/release-state/edge")
-  [[ "$backend" == *aaaaaaaa* && "$edge" == *bbbbbbbb* ]] || fail "rollback did not restore both image references for $scenario"
+  clamav=$(cat "$tmp/release-state/clamav")
+  [[ "$backend" == *aaaaaaaa* && "$edge" == *bbbbbbbb* && "$clamav" == *eeeeeeee* ]] || fail "rollback did not restore all image references for $scenario"
   [[ "$output" == *"Previous application images are healthy again"* ]] || fail "rollback health was not checked for $scenario"
   pass "deploy-release restores and verifies the previous images for $scenario"
 done
@@ -251,7 +286,7 @@ if output=$(run_release success 1 2>&1); then fail "deploy-release accepted a fa
 pass "deploy-release refuses activation when the simulated backup fails"
 if output=$(env SIMULATED_RELEASE_STATE="$tmp/release-state" SIMULATE_RELEASE=success TMPDIR="$tmp/tmp" \
     LICITAHUB_ENV_FILE="$tmp/production.env" LICITAHUB_COMPOSE_FILE="$tmp/compose.yml" \
-    bash "$release_dir/deploy-release.sh" invalid invalid 2>&1); then
+    bash "$release_dir/deploy-release.sh" invalid invalid invalid 2>&1); then
   fail "deploy-release accepted malformed digests"
 fi
 pass "deploy-release rejects malformed digests before service changes"

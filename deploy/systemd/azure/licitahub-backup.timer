@@ -1,0 +1,11 @@
+[Unit]
+Description=Run encrypted LicitaHub backup inside the approved service window
+
+[Timer]
+OnCalendar=*-*-* 13:00:00 America/Campo_Grande
+RandomizedDelaySec=15m
+Persistent=false
+Unit=licitahub-backup.service
+
+[Install]
+WantedBy=timers.target

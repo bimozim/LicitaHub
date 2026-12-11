@@ -1,0 +1,24 @@
+subscription_id        = "REPLACE_WITH_AZURE_SUBSCRIPTION_ID"
+location               = "spaincentral"
+name_prefix            = "licitahub-demo"
+admin_username         = "licitahubadmin"
+admin_ssh_public_key   = "ssh-ed25519 REPLACE_WITH_PUBLIC_KEY_MATERIAL"
+ssh_admin_cidr         = "REPLACE_WITH_AUTHORIZED_PUBLIC_IPV4/32"
+vm_size                = "Standard_E2_v4"
+ubuntu_image_version   = "REPLACE_WITH_EXACT_CANONICAL_24_04_IMAGE_VERSION"
+os_disk_size_gb        = 64
+data_disk_size_gb      = 128
+managed_disk_sku       = "StandardSSD_LRS"
+public_web_ingress_enabled = false
+public_ingress_guard_preflight_passed = false
+smtp_egress_enabled        = false
+enable_native_vm_shutdown_schedule = false
+# Só altere após registrar Microsoft.DevTestLab separadamente e comprovar que
+# a região/política aceita schedules e que o schedule resulta em Deallocated.
+native_shutdown_schedule_preflight_passed = false
+enable_vm_self_deallocation = false
+vm_self_deallocation_preflight_passed = false
+enable_blob_backups       = false
+backup_admin_cidr         = ""
+backup_storage_account_name = ""
+backup_container_name       = "licitahub-backups"

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the LicitaHub Azure VM service window and deallocate when closed
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=licitahub-vm-deallocate.service
+
+[Install]
+WantedBy=timers.target
