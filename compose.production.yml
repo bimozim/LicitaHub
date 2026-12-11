@@ -56,7 +56,7 @@ services:
     stop_grace_period: 1m
 
   clamav:
-    image: clamav/clamav-debian:1.5.5@sha256:486d0e5f2f54efe773304043ea26b74b1e4d64d7d22c54b32e596ad3634c58fd
+    image: ${LICITAHUB_CLAMAV_IMAGE:?Set LICITAHUB_CLAMAV_IMAGE}
     restart: unless-stopped
     environment:
       CLAMD_CONF_TCPAddr: 0.0.0.0
@@ -66,7 +66,10 @@ services:
       CLAMD_STARTUP_TIMEOUT: 1800
     volumes:
       - production-clamav-signatures:/var/lib/clamav
-    networks: [data]
+    # ClamAV must reach its signature distribution endpoints. The NSG limits
+    # VM egress to approved web ports; the service remains unpublished and
+    # keeps its private data-network connection to the backend.
+    networks: [data, egress]
     healthcheck:
       test: ["CMD-SHELL", "clamdscan --ping=1 --no-summary /dev/null >/dev/null 2>&1"]
       interval: 30s
@@ -168,6 +171,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+      - /etc/nginx/conf.d:rw,noexec,nosuid,size=1m,uid=101,gid=101,mode=0755
+      - /var/cache/nginx:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0755
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     group_add: ["0"]
