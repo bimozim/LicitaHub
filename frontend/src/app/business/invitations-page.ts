@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { BusinessInvitation, BusinessWorkspace } from './business-workspace';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-invitations-page',
   imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, DatePipe],
   template: `<section class="page"><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Convites</h1><p class="intro">Convide colaboradores para a empresa ativa. O convite expira em sete dias.</p>

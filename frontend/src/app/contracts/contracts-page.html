@@ -16,7 +16,7 @@
         <mat-form-field appearance="outline"><mat-label>Empresa contratada</mat-label><input matInput name="contractorName" [(ngModel)]="fields.contractorName" maxlength="200" required></mat-form-field>
         <mat-form-field appearance="outline"><mat-label>CNPJ (quando aplicável)</mat-label><input matInput name="contractorTaxId" [(ngModel)]="fields.contractorTaxId" maxlength="20"></mat-form-field>
         <mat-form-field appearance="outline"><mat-label>Órgão contratante</mat-label><input matInput name="authority" [(ngModel)]="fields.contractingAuthority" maxlength="200"></mat-form-field>
-        <mat-form-field appearance="outline"><mat-label>Responsável interno</mat-label><input matInput [value]="workspace.activeWorkspace()?.name==='Espaço pessoal'?'Usuário atual':workspace.activeWorkspace()?.name" readonly aria-label="Responsável interno, usuário autenticado"></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Responsável interno</mat-label><input matInput [value]="internalResponsibleName()" readonly aria-label="Responsável interno, usuário autenticado"></mat-form-field>
         <mat-form-field appearance="outline"><mat-label>Gestor do contrato</mat-label><input matInput name="manager" [(ngModel)]="fields.managerName" maxlength="200"></mat-form-field>
         <mat-form-field appearance="outline"><mat-label>Fiscal do contrato</mat-label><input matInput name="inspector" [(ngModel)]="fields.inspectorName" maxlength="200"></mat-form-field>
         <mat-form-field appearance="outline"><mat-label>Data de assinatura</mat-label><input matInput name="signedOn" type="date" [(ngModel)]="fields.signedOn"></mat-form-field>

@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, JsonPipe, registerLocaleData } from '@angular/common';
 import localePtBr from '@angular/common/locales/pt';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
@@ -42,6 +42,7 @@ const STAGES:Stage[]=['IDENTIFIED','ANALYSIS','PREPARATION','PROPOSAL_SENT','IN_
 const STAGE_LABEL:Record<Stage,string>={IDENTIFIED:'Identificada',ANALYSIS:'Em análise',PREPARATION:'Em preparação',PROPOSAL_SENT:'Proposta enviada',IN_DISPUTE:'Em disputa',WAITING_RESULT:'Aguardando resultado',WON:'Vencida',LOST:'Perdida',DISCARDED:'Descartada'};
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector:'app-opportunities-page',
   imports:[FormsModule,DatePipe,CurrencyPipe,DecimalPipe,JsonPipe,CdkDrag,CdkDropList,CdkDropListGroup,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatProgressSpinnerModule],
   templateUrl:'./opportunities-page.html',styleUrl:'./opportunities-page.scss',

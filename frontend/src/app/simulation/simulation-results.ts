@@ -1,8 +1,9 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Result } from './simulation-model';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-simulation-results',
   template: ` <h3>Comparação de cenários</h3>
     <p>

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { BusinessMember, BusinessWorkspace } from './business-workspace';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-team-page', imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   template: `<section class="page"><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Equipe</h1><p class="intro">Membros vinculados à empresa ativa.</p>
     <form class="filters" [formGroup]="filters" (ngSubmit)="search()">

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpEventType } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,7 +29,8 @@ const CATEGORY_LABEL:Record<Category,string>={LEGAL:'Habilitação jurídica',FI
 const STATUS_LABEL:Record<Validity,string>={CURRENT:'Vigente',EXPIRING_SOON:'Próximo do vencimento',EXPIRED:'Vencido',NO_EXPIRY:'Sem vencimento informado'};
 const REQUIREMENT_LABEL:Record<RequirementStatus,string>={PENDING:'Pendente',ATTACHED:'Anexado',EXPIRED:'Vencido',IN_REVIEW:'Em revisão',REVIEWED:'Revisado internamente'};
 
-@Component({selector:'app-documents-page',imports:[FormsModule,DatePipe,MatButtonModule,MatCheckboxModule,MatFormFieldModule,MatInputModule,MatProgressBarModule,MatSelectModule,MatProgressSpinnerModule],templateUrl:'./documents-page.html',styleUrl:'./documents-page.scss'})
+@Component({
+  changeDetection: ChangeDetectionStrategy.Eager,selector:'app-documents-page',imports:[FormsModule,DatePipe,MatButtonModule,MatCheckboxModule,MatFormFieldModule,MatInputModule,MatProgressBarModule,MatSelectModule,MatProgressSpinnerModule],templateUrl:'./documents-page.html',styleUrl:'./documents-page.scss'})
 export class DocumentsPage {
   private readonly http=inject(HttpClient);private readonly route=inject(ActivatedRoute);protected readonly router=inject(Router);protected readonly workspace=inject(BusinessWorkspace);
   protected readonly categories=CATEGORIES;protected readonly categoryLabel=CATEGORY_LABEL;protected readonly validityLabel=STATUS_LABEL;protected readonly requirementLabel=REQUIREMENT_LABEL;

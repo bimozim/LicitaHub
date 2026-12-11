@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -19,7 +19,8 @@ interface Event {id:string;source:string;title:string;description:string;dueOn:s
 interface Assignee {id:string;email:string}
 const PAGE_SIZE=20;
 
-@Component({selector:'app-agenda-page',imports:[FormsModule,MatButtonModule,MatCheckboxModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatProgressSpinnerModule],templateUrl:'./agenda-page.html',styleUrl:'./agenda-page.scss'})
+@Component({
+  changeDetection: ChangeDetectionStrategy.Eager,selector:'app-agenda-page',imports:[FormsModule,MatButtonModule,MatCheckboxModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatProgressSpinnerModule],templateUrl:'./agenda-page.html',styleUrl:'./agenda-page.scss'})
 export class AgendaPage {
   private readonly http=inject(HttpClient);private readonly router=inject(Router);protected readonly workspace=inject(BusinessWorkspace);
   protected readonly pageSize=PAGE_SIZE;

@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePtBr from '@angular/common/locales/pt';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -25,7 +25,8 @@ const STATUSES:Status[]=['DRAFT','IN_PREPARATION','IN_REVIEW','APPROVED','SENT',
 registerLocaleData(localePtBr);
 const STATUS_LABEL:Record<Status,string>={DRAFT:'Rascunho',IN_PREPARATION:'Em elaboração',IN_REVIEW:'Em revisão',APPROVED:'Aprovada internamente',SENT:'Enviada · registro manual',ACCEPTED:'Aceita · registro manual',REJECTED:'Recusada',CANCELLED:'Cancelada'};
 
-@Component({selector:'app-proposals-page',imports:[FormsModule,CurrencyPipe,DatePipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatCheckboxModule,MatProgressSpinnerModule],templateUrl:'./proposals-page.html',styleUrl:'./proposals-page.scss'})
+@Component({
+  changeDetection: ChangeDetectionStrategy.Eager,selector:'app-proposals-page',imports:[FormsModule,CurrencyPipe,DatePipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatCheckboxModule,MatProgressSpinnerModule],templateUrl:'./proposals-page.html',styleUrl:'./proposals-page.scss'})
 export class ProposalsPage {
   private readonly http=inject(HttpClient);private readonly route=inject(ActivatedRoute);protected readonly router=inject(Router);protected readonly workspace=inject(BusinessWorkspace);
   protected readonly statuses=STATUSES;protected readonly statusLabel=STATUS_LABEL;

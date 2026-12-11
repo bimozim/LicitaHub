@@ -1,7 +1,8 @@
-import { Component, ElementRef, HostListener, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, input, signal, viewChild } from '@angular/core';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-field-help',
   imports: [OverlayModule],
   template: `<button #button type="button" cdkOverlayOrigin #origin="cdkOverlayOrigin"

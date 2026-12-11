@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { BusinessWorkspace } from '../business/business-workspace';
@@ -11,6 +11,7 @@ const MODES: Array<{ id: ThemeMode; title: string; description: string }> = [
 ];
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-settings-page',
   imports: [MatButtonModule, RouterLink],
   template: `<section class="settings-page" aria-labelledby="settings-title">

@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthSession, SessionView } from './auth-session';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DatePipe, MatButtonModule, RouterLink],
   template: `
     <section class="sessions" aria-labelledby="sessions-title">

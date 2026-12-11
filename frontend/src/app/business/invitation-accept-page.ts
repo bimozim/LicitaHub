@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -8,6 +8,7 @@ import { AuthSession } from '../auth/auth-session';
 import { BusinessWorkspace } from './business-workspace';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-invitation-accept-page', imports: [MatButtonModule, MatFormFieldModule, MatInputModule, ReactiveFormsModule, RouterLink],
   template: `<main class="invite"><a routerLink="/entrar" class="brand">LicitaHub</a><section><p class="eyebrow">CONVITE EMPRESARIAL</p><h1>{{title()}}</h1><p>{{message()}}</p>@if(error()){<p role="alert" class="error">{{error()}}</p>}
     @if(!signedIn()){<a mat-flat-button routerLink="/entrar">Entrar para continuar</a>}@else if(!token() && !done()){<mat-form-field appearance="outline"><mat-label>Link ou código do convite</mat-label><input matInput [formControl]="manualToken" autocomplete="off" aria-describedby="invite-hint"></mat-form-field><p id="invite-hint" class="hint">Cole o link recebido por e-mail ou o código após o caractere #.</p><button mat-flat-button type="button" [disabled]="busy()" (click)="loadManualToken()">Revisar convite</button>}@else if(token() && !done()){<button mat-flat-button type="button" [disabled]="busy()" (click)="accept()">{{busy()?'Verificando…':'Aceitar convite'}}</button>}@else if(done()){<a mat-flat-button routerLink="/dashboard">Acessar empresa</a>}</section></main>`,

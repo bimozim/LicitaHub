@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
@@ -21,6 +21,7 @@ interface Analytics {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector:'app-dashboard-page',
   imports:[MatCardModule,MatButtonModule,MatProgressSpinnerModule,RouterLink,DatePipe,CurrencyPipe,DecimalPipe],
   template:`<section class="dashboard" aria-labelledby="dashboard-title">

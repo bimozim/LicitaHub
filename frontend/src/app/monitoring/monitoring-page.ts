@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -45,6 +45,7 @@ const blankDraft = (): Draft => ({ name:'',required:'',desired:'',excluded:'',se
   notifyInApp:true,notifyEmail:false,notificationFrequency:'IMMEDIATE' });
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-monitoring-page',
   imports: [FormsModule, CurrencyPipe, DatePipe, MatButtonModule, MatCheckboxModule, MatFormFieldModule,
     MatInputModule, MatProgressSpinnerModule, MatSelectModule],

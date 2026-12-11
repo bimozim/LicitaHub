@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -34,6 +34,7 @@ interface SyncStatus {
 interface Page { items: ProcurementSummary[]; total: number; page: number; size: number; referenceDate: string; syncedRecords: number; stale: boolean; sync: SyncStatus; }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-procurement-page',
   imports: [FormsModule, DatePipe, DecimalPipe, CurrencyPipe, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, FieldHelp],
   templateUrl: './procurement-page.html',

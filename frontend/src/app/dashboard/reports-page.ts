@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,7 +12,8 @@ import { firstValueFrom } from 'rxjs';
 interface ReportPage {type:string;workspaceName:string;simulated:boolean;from:string;to:string;columns:string[];rows:string[][];total:number;page:number;pageSize:number;generatedAt:string;}
 const TYPES=[{key:'OPPORTUNITIES',label:'Oportunidades'},{key:'PROPOSALS',label:'Propostas'},{key:'CONTRACTS',label:'Contratos'},{key:'FINANCIAL',label:'Execução financeira'},{key:'DOCUMENTS',label:'Documentos'},{key:'AGENDA',label:'Agenda'},{key:'TASKS',label:'Tarefas'},{key:'PERFORMANCE',label:'Desempenho comercial'}];
 
-@Component({selector:'app-reports-page',imports:[DatePipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatProgressSpinnerModule],template:`<section class="reports" aria-labelledby="reports-title">
+@Component({
+  changeDetection: ChangeDetectionStrategy.Eager,selector:'app-reports-page',imports:[DatePipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatProgressSpinnerModule],template:`<section class="reports" aria-labelledby="reports-title">
   <header><div><p class="eyebrow">VISÃO GERENCIAL</p><h1 id="reports-title">Relatórios</h1><p>Dados reais do workspace ativo, com acesso sujeito às permissões financeiras.</p></div></header>
   <form class="filters" (submit)="$event.preventDefault();load(0)"><mat-form-field appearance="outline"><mat-label>Relatório</mat-label><mat-select [value]="type()" (selectionChange)="type.set($event.value)">@for(item of types;track item.key){<mat-option [value]="item.key">{{item.label}}</mat-option>}</mat-select></mat-form-field><mat-form-field appearance="outline"><mat-label>De</mat-label><input matInput type="date" [value]="from()" (input)="from.set($any($event.target).value)"></mat-form-field><mat-form-field appearance="outline"><mat-label>Até</mat-label><input matInput type="date" [value]="to()" (input)="to.set($any($event.target).value)"></mat-form-field><button mat-flat-button type="submit" [disabled]="loading()">Consultar</button></form>
   @if(loading()){<div class="state" role="status"><mat-spinner diameter="24"/> Preparando relatório…</div>}

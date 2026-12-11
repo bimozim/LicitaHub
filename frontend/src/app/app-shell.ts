@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, HostListener, inject, signal, ViewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -39,6 +39,7 @@ const SIDEBAR_COMPACT_WIDTH = 220;
 const SIDEBAR_PREFERENCE_PREFIX = 'licitahub.preference.';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-shell',
   imports: [DatePipe, MatBadgeModule, MatButtonModule, MatMenuModule, MatSidenavModule, MatToolbarModule, MatTooltipModule, RouterLink, RouterLinkActive, RouterOutlet],
   template: `

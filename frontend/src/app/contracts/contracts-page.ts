@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, JsonPipe, registerLocaleData } from '@angular/common';
 import localePtBr from '@angular/common/locales/pt';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,9 +29,11 @@ const STATUS_LABEL:Record<Status,string>={FORMALIZING:'Em formalização',ACTIVE
 const AMENDMENTS=['ADDITIVE_TERM','ADMINISTRATIVE_ENTRY','EXTENSION','PRICE_ADJUSTMENT','RENEGOTIATION','REEQUILIBRIUM','QUANTITY_CHANGE'];
 const AMENDMENT_LABEL:Record<string,string>={ADDITIVE_TERM:'Termo aditivo',ADMINISTRATIVE_ENTRY:'Apostilamento',EXTENSION:'Prorrogação',PRICE_ADJUSTMENT:'Reajuste',RENEGOTIATION:'Repactuação',REEQUILIBRIUM:'Reequilíbrio',QUANTITY_CHANGE:'Alteração quantitativa'};
 
-@Component({selector:'app-contracts-page',imports:[FormsModule,CurrencyPipe,DatePipe,JsonPipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatCheckboxModule,MatProgressSpinnerModule],templateUrl:'./contracts-page.html',styleUrl:'./contracts-page.scss'})
+@Component({
+  changeDetection: ChangeDetectionStrategy.Eager,selector:'app-contracts-page',imports:[FormsModule,CurrencyPipe,DatePipe,JsonPipe,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatCheckboxModule,MatProgressSpinnerModule],templateUrl:'./contracts-page.html',styleUrl:'./contracts-page.scss'})
 export class ContractsPage {
   private readonly http=inject(HttpClient);private readonly route=inject(ActivatedRoute);protected readonly router=inject(Router);protected readonly workspace=inject(BusinessWorkspace);
+  protected internalResponsibleName():string{const active=this.workspace.activeWorkspace();return active?.name==='Espaço pessoal'?'Usuário atual':active?.name??'';}
   protected readonly page=signal<Page|null>(null);protected readonly selected=signal<Detail|null>(null);protected readonly docs=signal<StoredDocument[]>([]);protected readonly assignees=signal<Array<{userId:string;email:string}>>([]);protected readonly contractHistory=signal<ContractEvent[]>([]);protected readonly loading=signal(true);protected readonly saving=signal(false);protected readonly error=signal('');protected readonly notice=signal('');protected readonly showForm=signal(false);protected readonly archived=signal(false);protected readonly pageNumber=signal(0);protected readonly statusLabel=STATUS_LABEL;protected readonly statuses=STATUSES;protected readonly amendmentTypes=AMENDMENTS;protected readonly amendmentLabel=AMENDMENT_LABEL;
   protected search='';protected statusFilter='';protected fields=this.emptyFields();protected source:'MANUAL'|'OPPORTUNITY'|'PROPOSAL'='MANUAL';protected opportunityId:string|null=null;protected proposalId:string|null=null;protected sourceConfirmed=false;protected simulated=false;protected confirmTransition:Status='ACTIVE';protected transitionReason='';protected formVersion:number|null=null;
   protected delivery={itemId:'',description:'',unit:'unidade',plannedQuantity:1,executedQuantity:0,dueOn:'',completedOn:'',responsibleUserId:'',observations:'',version:0};

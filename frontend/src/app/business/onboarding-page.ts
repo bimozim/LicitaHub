@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -10,6 +10,7 @@ import { BusinessWorkspace } from './business-workspace';
 import { cnpjValidator } from './cnpj-validator';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-onboarding-page',
   imports: [ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, MatTooltipModule, RouterLink],
   template: `<main class="onboarding"><header class="onboarding-header"><a routerLink="/dashboard" class="back" mat-icon-button matTooltip="Voltar ao LicitaHub" aria-label="Voltar ao LicitaHub"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/><path d="M9 12h12"/></svg></a><a routerLink="/dashboard" class="brand">LicitaHub</a></header>

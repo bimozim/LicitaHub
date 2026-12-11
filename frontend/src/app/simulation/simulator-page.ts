@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +20,7 @@ import {
 import { SimulationResults } from './simulation-results';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-simulator-page',
   imports: [FormsModule, MatButtonModule, DatePipe, RouterLink, SimulationResults, FieldHelp],
   templateUrl: './simulator-page.html',
