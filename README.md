@@ -2,7 +2,7 @@
 
 ### Plataforma Full Stack de Gestão de Licitações Públicas
 
-**Java 21 · Spring Boot · Angular 21 · PostgreSQL · RabbitMQ · Docker**
+**Java 21 · Spring Boot · Angular 22 · PostgreSQL · RabbitMQ · Docker**
 
 O LicitaHub é uma aplicação full stack para centralizar a consulta, o monitoramento, o planejamento e a gestão interna de oportunidades de contratação pública. O projeto aplica engenharia de software a um domínio com múltiplos atores, dados de origem pública, informações privadas por workspace e fluxos operacionais relacionados.
 
@@ -40,7 +40,7 @@ O backend é um monólito modular executado em um processo Spring Boot, com mód
 
 ```mermaid
 flowchart LR
-    User[Usuário] --> SPA[Angular 21]
+    User[Usuário] --> SPA[Angular 22]
     SPA -->|REST /api| API
 
     subgraph App[Monólito modular — Spring Boot]
@@ -84,14 +84,14 @@ No desenvolvimento, o servidor Angular encaminha `/api` à API local. Nginx est�
 
 | Camada | Tecnologias |
 |---|---|
-| Interface web | Angular 21, TypeScript, Angular Material e Angular CDK |
+| Interface web | Angular 22, TypeScript, Angular Material e Angular CDK |
 | Backend | Java 21, Spring Boot 4.2, Spring MVC, Spring Security, Spring Data JPA e JDBC |
 | Identidade | JWT, cookies HttpOnly para renovação de sessão, Argon2id e OTP |
 | Persistência | PostgreSQL 17, Flyway e Hibernate em modo de validação |
 | Mensageria | RabbitMQ e Spring AMQP |
 | Documentos | Armazenamento privado local e política de inspeção de arquivos |
 | Testes | JUnit, Spring Test, Maven Failsafe, Testcontainers e testes Angular |
-| Infraestrutura | Docker Compose, Dockerfiles, Nginx, Terraform para OCI e GitHub Actions |
+| Infraestrutura | Docker Compose, Dockerfiles, Nginx, Terraform para OCI e Azure, GitHub Actions |
 
 ## Segurança e dados
 
@@ -130,7 +130,7 @@ Os testes de integração que usam Testcontainers requerem Docker. Uma suíte lo
 
 ## Infraestrutura e automação
 
-Docker Compose define os serviços locais. O repositório também contém Dockerfiles, configuração Nginx, Compose de produção, Terraform para OCI e workflows GitHub Actions. O CI automatiza testes, builds e verificações de configuração e segurança; o workflow de release é manual e protegido por gates. Esses arquivos demonstram preparação de infraestrutura e automação, não uma implantação pública existente.
+Docker Compose define os serviços locais. O repositório também contém Dockerfiles, configuração Nginx, Compose de produção, Terraform para OCI e Azure e workflows GitHub Actions separados para CI, auditoria de segurança e release. O CI valida builds, testes e configuração; a auditoria independente mantém os gates de dependências, imagens, configuração e segredos. O workflow de release é manual e depende da aprovação de CI e da auditoria. A infraestrutura Azure está sendo preparada para homologação privada. Esses arquivos demonstram preparação de infraestrutura e automação, não uma implantação pública existente.
 
 ## Estrutura do repositório
 
@@ -138,9 +138,10 @@ Docker Compose define os serviços locais. O repositório também contém Docker
 backend/                 API Spring Boot, migrations e testes Java
 frontend/                Aplicação Angular, testes e configuração Nginx
 deploy/                  Imagens, scripts e instruções operacionais
-terraform/oci/           Infraestrutura como código para Oracle Cloud
+terraform/oci/           Infraestrutura como código de referência para Oracle Cloud
+terraform/azure/         Infraestrutura como código para homologação privada Azure
 docs/                    Visão do produto, arquitetura, segurança e validação
-.github/workflows/       Workflows de CI e release manual
+.github/workflows/       Workflows de CI, auditoria, ciclo de vida Azure e release manual
 docker-compose.yml       Serviços locais de desenvolvimento
 compose.production.yml   Configuração preparada para produção
 ```
