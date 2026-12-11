@@ -1,117 +1,14 @@
 name: LicitaHub Security Audit
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: licitahub-security-audit-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  dependency-audit:
-    name: npm dependency audit
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22.23.5
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-        working-directory: frontend
-      - name: Audit full and production dependency trees
-        working-directory: frontend
-        run: |
-          set +e
-          npm audit --audit-level=high
-          full_status=$?
-          npm audit --omit=dev --audit-level=high
-          production_status=$?
-          if [[ "$full_status" -ne 0 || "$production_status" -ne 0 ]]; then
-            echo "Dependency audit failed: full=$full_status production=$production_status" >&2
-            exit 1
-          fi
-
-  container-audit:
-    name: Trivy configuration and image audit
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Build production images for audit
-        run: |
-          set -euo pipefail
-          docker buildx create --use --name licitahub-security-audit
-          docker buildx build --platform linux/amd64 --load -f backend/Dockerfile -t licitahub/backend:audit backend
-          docker buildx build --platform linux/amd64 --load -f frontend/Dockerfile -t licitahub/frontend:audit frontend
-          docker buildx build --platform linux/amd64 --load -f deploy/images/rabbitmq.Dockerfile -t licitahub/rabbitmq:audit .
-          docker buildx build --platform linux/amd64 --load -f deploy/images/clamav.Dockerfile -t licitahub/clamav:audit .
-      - name: Verify ClamAV detects EICAR and accepts a benign file
-        run: deploy/scripts/tests/clamav-image-smoke.sh licitahub/clamav:audit
-      - name: Audit configuration and all production image candidates
-        run: |
-          set -u
-          mkdir -p "$RUNNER_TEMP/trivy-cache"
-          failed=0
-          if ! docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace:ro" \
-            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
-            aquasec/trivy:0.76.0 config --cache-dir /root/.cache/trivy --severity HIGH,CRITICAL --exit-code 1 /workspace; then
-            echo "Trivy configuration audit reported blocking findings or failed to complete." >&2
-            failed=1
-          fi
-          scan_image() {
-            local image="$1"
-            if ! docker run --rm \
-              -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
-              aquasec/trivy:0.76.0 image --cache-dir /root/.cache/trivy \
-                --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$image"; then
-              echo "Image audit failed or found HIGH/CRITICAL findings: $image" >&2
-              failed=1
-            fi
-          }
-          for image in licitahub/backend:audit licitahub/frontend:audit licitahub/rabbitmq:audit licitahub/clamav:audit; do
-            if docker image inspect "$image" >/dev/null 2>&1; then
-              scan_image "$image"
-            else
-              echo "Built image is missing and cannot be audited: $image" >&2
-              failed=1
-            fi
-          done
-          postgres_image='postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
-          pulled=0
-          for attempt in 1 2 3; do
-            if docker pull "$postgres_image"; then
-              pulled=1
-              break
-            fi
-            if [[ "$attempt" -lt 3 ]]; then
-              sleep $((attempt * 5))
-            fi
-          done
-          if [[ "$pulled" -eq 1 ]]; then
-            scan_image "$postgres_image"
-          else
-            echo "Unable to pull pinned PostgreSQL image after three bounded attempts." >&2
-            failed=1
-          fi
-          exit "$failed"
-
-  secret-audit:
-    name: Gitleaks secret scan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Scan checked-out repository
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact --no-banner --exit-code 1 /repo
+  audit:
+    name: Run independent security audit
+    uses: ./.github/workflows/security-audit-reusable.yml
+    permissions:
+      contents: read

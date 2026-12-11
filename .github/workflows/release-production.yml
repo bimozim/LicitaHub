@@ -19,7 +19,7 @@ jobs:
       contents: read
   security-audit:
     if: ${{ vars.PRODUCTION_RELEASE_ENABLED == 'true' }}
-    uses: ./.github/workflows/security-audit.yml
+    uses: ./.github/workflows/security-audit-reusable.yml
     permissions:
       contents: read
 

@@ -130,7 +130,7 @@ Os testes de integração que usam Testcontainers requerem Docker. Uma suíte lo
 
 ## Infraestrutura e automação
 
-Docker Compose define os serviços locais. O repositório também contém Dockerfiles, configuração Nginx, Compose de produção, Terraform para OCI e Azure e workflows GitHub Actions separados para CI, auditoria de segurança e release. O CI valida builds, testes e configuração; a auditoria independente mantém os gates de dependências, imagens, configuração e segredos. O workflow de release é manual e depende da aprovação de CI e da auditoria. A infraestrutura Azure está sendo preparada para homologação privada. Esses arquivos demonstram preparação de infraestrutura e automação, não uma implantação pública existente.
+Docker Compose define os serviços locais. O repositório também contém Dockerfiles, configuração Nginx, Compose de produção, Terraform para OCI e Azure e workflows GitHub Actions separados para CI, auditoria de segurança e release. O CI valida builds, testes e configuração automaticamente. A auditoria independente de dependências, imagens, configuração e segredos é executada sob demanda pelo workflow manual e antes de releases; o release de produção reutiliza os mesmos scanners e critérios como gate obrigatório. A infraestrutura Azure está sendo preparada para homologação privada. Esses arquivos demonstram preparação de infraestrutura e automação, não uma implantação pública existente.
 
 ## Estrutura do repositório
 
