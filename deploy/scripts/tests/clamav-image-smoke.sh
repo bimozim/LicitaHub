@@ -3,13 +3,30 @@ set -Eeuo pipefail
 
 image=${1:?Usage: clamav-image-smoke.sh IMAGE}
 container="licitahub-clamav-smoke-${RANDOM}-${RANDOM}"
+volume="licitahub-clamav-smoke-${RANDOM}-${RANDOM}"
 eicar='X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
 cleanup() {
   docker rm --force "$container" >/dev/null 2>&1 || true
+  docker volume rm "$volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-docker run --detach --rm --memory=2g --name "$container" "$image" >/dev/null
+docker volume create "$volume" >/dev/null
+docker run --detach --rm --memory=2g --name "$container" \
+  --volume "$volume:/var/lib/clamav" \
+  --env CLAMD_CONF_TCPAddr=0.0.0.0 \
+  --env CLAMD_CONF_MaxFileSize=20M \
+  --env CLAMD_CONF_StreamMaxLength=20M \
+  --env FRESHCLAM_CHECKS=12 \
+  "$image" >/dev/null
+if [[ $(docker exec "$container" id -u) == 0 ]]; then
+  echo "ClamAV is running as root." >&2
+  exit 1
+fi
+docker exec "$container" sh -c '[ -w /var/lib/clamav ]' || {
+  echo "ClamAV signature volume is not writable by its runtime user." >&2
+  exit 1
+}
 ready=0
 for _ in {1..360}; do
   if docker exec "$container" clamdscan --ping=1 --no-summary /dev/null >/dev/null 2>&1; then
@@ -22,6 +39,11 @@ for _ in {1..360}; do
   fi
   sleep 5
 done
+
+if ! docker exec "$container" pgrep -x freshclam >/dev/null 2>&1; then
+  echo "FreshClam signature updater is not running." >&2
+  exit 1
+fi
 if (( ! ready )); then
   echo "ClamAV candidate did not become ready within 30 minutes." >&2
   exit 1
